@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>To Do</title>
+<meta name="description" content="Every task in one list, in priority order, moving up as deadlines get close.">
+<meta name="theme-color" content="#0F1016">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="To Do">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0F1016; --surface:#171822; --surface-2:#1F2130; --border:#2B2E40;
+    --text:#EEF0F7; --dim:#9095AB; --accent:#A78BFA; --accent-soft:rgba(167,139,250,.14);
+    --ink:#170B33; --good:#3DDC97; --bad:#FF6B6B;
+    --p0:#6E7388; --p1:#5AA9FF; --p2:#3DD6C6; --p3:#F2C94C; --p4:#FF9F43; --p5:#FF5D5D;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;}
+  h1{font-size:28px;font-weight:800;margin:0 0 4px;letter-spacing:-.02em;}
+  h2{font-size:18px;font-weight:700;margin:0 0 12px;}
+  .sub{color:var(--dim);margin:0 0 14px;font-size:14px;}
+  button{font-family:inherit;}
+  [hidden]{display:none !important;}
+
+  /* Layout */
+  .app-header{position:sticky;top:0;z-index:20;background:rgba(15,16,22,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;}
+  .app-header-inner{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;letter-spacing:-.01em;}
+  .brand img{width:28px;height:28px;border-radius:8px;}
+  .head-count{color:var(--dim);font-size:13px;font-weight:600;text-align:right;}
+  .head-count .late{color:var(--bad);}
+  .main{max-width:560px;margin:0 auto;padding:16px 16px calc(110px + env(safe-area-inset-bottom));}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px;}
+  .section-title{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:20px 2px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+
+  /* Forms */
+  .field{margin-bottom:12px;min-width:0;}
+  label.lbl{display:block;font-size:13px;color:var(--dim);margin:0 0 6px;font-weight:600;}
+  input,select,textarea{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);font:inherit;font-size:16px;padding:11px 12px;}
+  input::placeholder,textarea::placeholder{color:#5E6378;}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;}
+  textarea{min-height:72px;resize:vertical;}
+  .btn{display:block;width:100%;background:var(--accent);color:var(--ink);border:0;border-radius:12px;padding:13px 16px;font-weight:800;font-size:15px;cursor:pointer;}
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border);}
+  .btn.danger{background:transparent;color:var(--bad);border:1px solid rgba(255,107,107,.4);}
+  .btn.small{display:inline-block;width:auto;padding:9px 14px;font-size:14px;border-radius:10px;}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+  .link-btn{background:none;border:0;color:var(--accent);font-weight:700;font-size:14px;padding:6px 0;cursor:pointer;}
+  .status{font-size:13.5px;min-height:18px;margin-top:10px;}
+  .note{color:var(--dim);font-size:13px;margin-top:6px;}
+
+  /* Priority picker */
+  .pri-pick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;}
+  .pri-pick button{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--dim);font-weight:800;font-size:17px;padding:10px 0;cursor:pointer;}
+  .pri-pick button.active{color:var(--ink);border-color:transparent;}
+  .pri-desc{color:var(--dim);font-size:13px;margin-top:8px;min-height:18px;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;color:var(--text);font-size:13.5px;font-weight:600;padding:7px 12px;cursor:pointer;}
+  .chip .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+  .chip.on{background:var(--accent-soft);border-color:var(--accent);color:#DCD2FF;}
+  .chip.quiet{color:var(--dim);}
+
+  /* Quick add + filter bar */
+  .quick{display:flex;gap:8px;}
+  .quick input{flex:1;}
+  .quick .btn{width:auto;padding:0 18px;}
+  .quick-hint{color:var(--dim);font-size:12.5px;margin:6px 2px 0;}
+  .quick-hint a{color:var(--accent);font-weight:700;cursor:pointer;}
+  .filter-bar{display:flex;align-items:center;gap:10px;margin:14px 0 4px;}
+  .filter-btn{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:999px;color:var(--text);font-weight:700;font-size:14px;padding:8px 14px;cursor:pointer;flex-shrink:0;}
+  .filter-btn svg{width:16px;height:16px;}
+  .filter-btn.on{border-color:var(--accent);color:var(--accent);}
+  .filter-btn .n{background:var(--accent);color:var(--ink);border-radius:999px;font-size:11.5px;padding:1px 7px;}
+  .filter-summary{color:var(--dim);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
+  .filter-panel h3{font-size:13px;color:var(--dim);font-weight:700;margin:0 0 8px;}
+  .filter-panel .chips + h3{margin-top:16px;}
+
+  /* Task list */
+  .group-head{display:flex;align-items:center;gap:8px;margin:22px 2px 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);}
+  .group-head .bar{width:4px;height:14px;border-radius:2px;}
+  .group-head .c{margin-left:auto;font-weight:700;letter-spacing:0;}
+  .task{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 12px 12px 12px;margin-bottom:8px;transition:opacity .25s, transform .25s;}
+  .task.completing{opacity:.35;transform:translateX(8px);}
+  .tick{flex-shrink:0;width:26px;height:26px;border-radius:50%;border:2px solid var(--dim);background:none;cursor:pointer;margin-top:1px;padding:0;display:flex;align-items:center;justify-content:center;}
+  .tick svg{width:15px;height:15px;opacity:0;}
+  .task.completing .tick,.task.is-done .tick{background:var(--good);border-color:var(--good);}
+  .task.completing .tick svg,.task.is-done .tick svg{opacity:1;}
+  .task-main{flex:1;min-width:0;cursor:pointer;}
+  .task-title{font-weight:700;word-wrap:break-word;}
+  .task.is-done .task-title{text-decoration:line-through;color:var(--dim);font-weight:600;}
+  .task-meta{display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--dim);font-size:12.5px;margin-top:3px;}
+  .task-meta .cat{display:inline-flex;align-items:center;gap:5px;}
+  .task-meta .cat i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+  .task-meta .soon{color:var(--p4);font-weight:700;}
+  .task-meta .late{color:var(--bad);font-weight:700;}
+  .task-note{color:var(--dim);font-size:12.5px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pri{flex-shrink:0;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:var(--ink);cursor:pointer;}
+  .empty{color:var(--dim);text-align:center;padding:26px 8px;font-size:14px;}
+  .done-head{display:flex;justify-content:space-between;align-items:center;margin-top:22px;}
+
+  /* Categories */
+  .cat-row{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px;}
+  .cat-row .dot{width:14px;height:14px;border-radius:50%;flex-shrink:0;}
+  .cat-row .name{flex:1;min-width:0;cursor:pointer;}
+  .cat-row .name strong{display:block;}
+  .cat-row .name small{color:var(--dim);font-size:12.5px;}
+  .swatches{display:flex;flex-wrap:wrap;gap:10px;}
+  .swatch{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0;}
+  .swatch.on{border-color:var(--text);}
+
+  /* Settings */
+  .esc-row{display:grid;grid-template-columns:1fr 86px auto;align-items:center;gap:10px;margin-bottom:8px;}
+  .esc-row .lvl{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;}
+  .esc-row .lvl .pri{width:26px;height:26px;font-size:13px;cursor:default;}
+  .esc-row .lvl small{display:block;color:var(--dim);font-weight:500;font-size:12px;}
+  .esc-row input{text-align:center;padding:9px 6px;}
+  .esc-row > span{color:var(--dim);font-size:13px;}
+
+  /* Floating add button */
+  .fab{position:fixed;z-index:25;right:max(18px, calc(50% - 262px));bottom:calc(82px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:18px;background:var(--accent);color:var(--ink);border:0;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .fab svg{width:28px;height:28px;}
+
+  /* Toast */
+  .toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(92vw,420px);background:#2A2D40;border:1px solid #3A3E56;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);}
+  .toast .msg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .toast.error{border-color:rgba(255,107,107,.5);color:#FFC2C2;}
+  .toast button{background:none;border:0;color:var(--accent);font-weight:800;font-size:14px;cursor:pointer;padding:0;}
+
+  /* Bottom tab bar */
+  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(15,16,22,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--border);padding:6px 6px calc(6px + env(safe-area-inset-bottom));}
+  .tabbar-inner{max-width:560px;margin:0 auto;display:flex;}
+  .tab{flex:1;background:none;border:0;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:6px 0;cursor:pointer;}
+  .tab svg{width:23px;height:23px;}
+  .tab.active{color:var(--accent);}
+
+  /* Auth */
+  .auth{max-width:400px;margin:0 auto;padding:calc(56px + env(safe-area-inset-top)) 18px 40px;}
+  .auth .logo{width:64px;height:64px;border-radius:18px;margin-bottom:18px;}
+  .auth-links{display:flex;justify-content:center;gap:6px;margin-top:14px;color:var(--dim);font-size:14px;flex-wrap:wrap;}
+  .auth-links a{color:var(--accent);font-weight:700;cursor:pointer;}
+  .contact a{color:var(--accent);}
+  #app-screen{display:none;}
+  #reset-screen{display:none;}
+
+  .banner{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.4);color:#FFC2C2;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;}
+</style>
+</head>
+<body>
+
+<!-- SIGN IN -->
+<div id="auth-screen" class="auth">
+  <img src="icon-192.png" alt="" class="logo">
+  <h1 id="auth-title">Log in</h1>
+  <p class="sub">Every task in one list, in priority order, moving up as deadlines get close.</p>
+  <div class="card">
+    <div class="field"><label class="lbl" for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email"></div>
+    <div class="field"><label class="lbl" for="auth-password">Password</label><input type="password" id="auth-password" autocomplete="current-password"></div>
+    <button class="btn" id="auth-submit-btn" onclick="submitAuth()">Log in</button>
+    <div class="status" id="auth-status"></div>
+    <div class="auth-links" id="auth-toggle">Don't have an account? <a onclick="toggleAuthMode()">Sign up</a></div>
+    <div class="auth-links"><a onclick="forgotPassword()">Forgot password?</a></div>
+  </div>
+  <p class="sub" style="text-align:center;font-size:13px;">Already use another Williams Administration app? Log in with the same email and password.</p>
+  <p class="sub contact" style="text-align:center;font-size:13px;">Having any issues? Email <a href="mailto:contact@williamsadmin.co.uk">contact@williamsadmin.co.uk</a></p>
+</div>
+
+<!-- SET A NEW PASSWORD (from an emailed reset link) -->
+<div id="reset-screen" class="auth">
+  <img src="icon-192.png" alt="" class="logo">
+  <h1>Set a new password</h1>
+  <p class="sub" id="reset-email-note">Choose a new password for your account.</p>
+  <div class="card">
+    <div class="field"><label class="lbl" for="reset-new-password">New password</label><input type="password" id="reset-new-password" autocomplete="new-password"></div>
+    <div class="field"><label class="lbl" for="reset-confirm-password">Confirm new password</label><input type="password" id="reset-confirm-password" autocomplete="new-password"></div>
+    <button class="btn" id="reset-submit-btn" onclick="saveNewPassword()">Save new password</button>
+    <div class="status" id="reset-status"></div>
+    <div class="auth-links"><a onclick="cancelPasswordReset()">Cancel</a></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="brand"><img src="icon-192.png" alt="">To Do</div>
+      <div class="head-count" id="head-count"></div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div id="data-error" class="banner" hidden></div>
+
+    <!-- TASKS (home) -->
+    <section class="view active" id="view-tasks">
+      <div class="quick">
+        <input type="text" id="quick-title" placeholder="Add a task…" autocomplete="off" enterkeyhint="done">
+        <button class="btn" onclick="quickAdd()">Add</button>
+      </div>
+      <p class="quick-hint" id="quick-hint"></p>
+
+      <div class="filter-bar">
+        <button class="filter-btn" id="filter-btn" onclick="toggleFilterPanel()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>
+          Filter <span class="n" id="filter-count" hidden></span>
+        </button>
+        <div class="filter-summary" id="filter-summary"></div>
+      </div>
+      <div class="card filter-panel" id="filter-panel" hidden>
+        <h3>Categories</h3>
+        <div class="chips" id="filter-cats"></div>
+        <h3>Priority</h3>
+        <div class="chips" id="filter-pris"></div>
+        <p class="note">Pick as many as you like. Priority is the one shown on each task, including any raised by its deadline.</p>
+        <div class="btn-row">
+          <button class="btn ghost" onclick="clearFilters()">Clear filters</button>
+          <button class="btn" onclick="toggleFilterPanel()">Done</button>
+        </div>
+      </div>
+
+      <div id="task-list"></div>
+
+      <div id="done-wrap" hidden>
+        <div class="done-head">
+          <button class="link-btn" id="done-toggle" onclick="toggleCompleted()"></button>
+          <button class="link-btn" id="done-clear" onclick="clearCompleted()" style="color:var(--dim);" hidden>Clear completed</button>
+        </div>
+        <div id="done-list" hidden></div>
+      </div>
+    </section>
+
+    <!-- ADD / EDIT A TASK -->
+    <section class="view" id="view-item">
+      <div class="card">
+        <h2 id="item-form-title">New task</h2>
+        <div class="field"><label class="lbl" for="i-title">Task</label><input type="text" id="i-title" placeholder="e.g. Book MOT" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="i-category">Category</label><select id="i-category" onchange="onItemCategoryChange()"></select></div>
+        <div class="field">
+          <label class="lbl">Priority</label>
+          <div class="pri-pick" id="i-priority"></div>
+          <div class="pri-desc" id="i-priority-desc"></div>
+        </div>
+        <div class="field">
+          <label class="lbl" for="i-deadline">Deadline (optional)</label>
+          <input type="date" id="i-deadline" oninput="updateDeadlineNote()">
+          <div class="chips" style="margin-top:8px;">
+            <button class="chip" onclick="setDeadlineIn(0)">Today</button>
+            <button class="chip" onclick="setDeadlineIn(1)">Tomorrow</button>
+            <button class="chip" onclick="setDeadlineIn(7)">In a week</button>
+            <button class="chip quiet" onclick="setDeadlineIn(null)">No deadline</button>
+          </div>
+          <div class="note" id="i-deadline-note"></div>
+        </div>
+        <div class="field"><label class="lbl" for="i-notes">Notes (optional)</label><textarea id="i-notes"></textarea></div>
+        <button class="btn" onclick="saveItem()" id="i-save-btn">Add task</button>
+        <div class="btn-row">
+          <button class="btn ghost" onclick="cancelItem()">Cancel</button>
+          <button class="btn danger" id="i-delete-btn" onclick="deleteItem()" hidden>Delete</button>
+        </div>
+        <div class="status" id="i-status"></div>
+      </div>
+    </section>
+
+    <!-- CATEGORIES -->
+    <section class="view" id="view-categories">
+      <div class="card" id="cat-form-card">
+        <h2 id="cat-form-title">Add a category</h2>
+        <div class="field"><label class="lbl" for="c-name">Name</label><input type="text" id="c-name" placeholder="e.g. Truck, Farm, House, Shopping" autocomplete="off"></div>
+        <div class="field"><label class="lbl">Colour</label><div class="swatches" id="c-colours"></div></div>
+        <button class="btn" onclick="saveCategory()" id="c-save-btn">Add category</button>
+        <div class="btn-row" id="c-edit-actions" hidden>
+          <button class="btn ghost" onclick="cancelCategory()">Cancel</button>
+          <button class="btn danger" id="c-delete-btn" onclick="deleteCategory()">Delete</button>
+        </div>
+        <div class="status" id="c-status"></div>
+      </div>
+      <div class="section-title">Your categories</div>
+      <div id="cat-list"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h2>Deadlines</h2>
+        <p class="sub">As a deadline gets closer, a task moves up to each priority this many days before it's due. It never goes below the priority you gave it. Leave a box empty to skip that level.</p>
+        <div id="esc-rows"></div>
+        <button class="btn" onclick="saveSettings()" style="margin-top:6px;">Save</button>
+        <button class="link-btn" onclick="resetSettings()" style="margin-top:6px;">Put back the defaults</button>
+        <div class="status" id="s-status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Account</h2>
+        <p class="sub" id="a-email"></p>
+        <div class="field"><label class="lbl" for="a-new-password">New password</label><input type="password" id="a-new-password" autocomplete="new-password"></div>
+        <div class="field"><label class="lbl" for="a-confirm-password">Confirm new password</label><input type="password" id="a-confirm-password" autocomplete="new-password"></div>
+        <button class="btn ghost" onclick="changePassword()">Change password</button>
+        <div class="status" id="a-password-status"></div>
+      </div>
+      <button class="btn ghost" id="install-btn" style="margin-bottom:14px;" hidden>Install app</button>
+      <button class="btn ghost" onclick="logout()" style="margin-bottom:14px;">Log out</button>
+      <div class="card">
+        <h2>Delete to-do data</h2>
+        <p class="sub">Removes every task, category and setting you have here. Your login stays.</p>
+        <button class="btn danger" onclick="deleteAllData()">Delete all my to-do data</button>
+        <div class="status" id="a-delete-status"></div>
+      </div>
+      <p class="sub contact" style="text-align:center;font-size:13px;">Having any issues? Email <a href="mailto:contact@williamsadmin.co.uk">contact@williamsadmin.co.uk</a></p>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" onclick="startNewItem()" aria-label="Add a task">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <div class="toast" id="toast" hidden><span class="msg" id="toast-msg"></span><button id="toast-action" hidden>Undo</button></div>
+
+  <nav class="tabbar" aria-label="Sections">
+    <div class="tabbar-inner">
+      <button class="tab active" data-view="tasks" onclick="switchView('tasks')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 6 1.5 1.5L8 4.5"/><path d="m3.5 12.5 1.5 1.5L8 11"/><path d="m3.5 19 1.5 1.5L8 17.5"/><path d="M11 6h10M11 12.5h10M11 19h10"/></svg>
+        Tasks
+      </button>
+      <button class="tab" data-view="categories" onclick="switchView('categories')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
+        Categories
+      </button>
+      <button class="tab" data-view="settings" onclick="switchView('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        Settings
+      </button>
+    </div>
+  </nav>
+</div>
+
+<script>
+// ---------- SUPABASE ----------
+const SUPABASE_URL = 'https://hiaqlvjsbxhiqgxkyclt.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Yge5Ho0X4NPg6UK4aEfcgw_XJhN3Mpa';
+
+// Read before createClient: Supabase strips the token hash from the URL
+// once it has turned it into a session.
+let inPasswordRecovery = /(^#|&)type=recovery(&|$)/.test(window.location.hash);
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// Only DOM work in here -- calling other sb.auth methods inside this
+// callback can deadlock supabase-js.
+sb.auth.onAuthStateChange((event, session) => {
+  if(event === 'PASSWORD_RECOVERY' && session && session.user){
+    inPasswordRecovery = true;
+    showResetScreen(session.user);
+  }
+});
+
+// ---------- CONSTANTS & STATE ----------
+const PRIORITIES = [
+  { label: 'Whenever',       desc: '0: no importance. Can be done whenever.' },
+  { label: 'Low',            desc: '1: low importance.' },
+  { label: 'Normal',         desc: '2: normal importance.' },
+  { label: 'Important',      desc: '3: important.' },
+  { label: 'Very important', desc: '4: very important.' },
+  { label: 'ASAP',           desc: '5: highest importance. Do it as soon as possible.' }
+];
+// Days before a deadline that a task moves up to each level (null = off).
+const DEFAULT_ESCALATION = { 5: 2, 4: 4, 3: 6, 2: 8, 1: 10 };
+const CATEGORY_COLOURS = ['#A78BFA', '#5AA9FF', '#3DD6C6', '#3DDC97', '#B5E05A', '#F2C94C', '#FF9F43', '#FF6B6B', '#F472B6', '#94A3B8'];
+
+let currentUser = null;
+let isSignup = false;
+let categories = [];
+let items = [];
+let escalation = { ...DEFAULT_ESCALATION };
+let currentView = 'tasks';
+let filters = { cats: new Set(), pris: new Set() }; // cats holds category ids, or 'none'
+let showCompleted = false;
+let editingItemId = null;
+let formPriority = 0;
+let editingCategoryId = null;
+let categoryColour = CATEGORY_COLOURS[0];
+let returnToItemAfterCategory = false; // came from "New category" in the task form
+let itemCategoryBefore = '';            // what the task form's category was before that
+let renderedDay = null;
+
+// ---------- HELPERS ----------
+function escapeHtml(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function val(id){ return document.getElementById(id).value; }
+function todayStr(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+// Dates are plain calendar days, so do the sums in UTC to dodge clock changes.
+function dayNum(s){ return Math.round(Date.parse(s + 'T00:00:00Z') / 86400000); }
+function addDays(s, n){ return new Date((dayNum(s) + n) * 86400000).toISOString().slice(0, 10); }
+function daysUntil(s){ return dayNum(s) - dayNum(todayStr()); }
+function fmtDate(s){
+  const d = new Date(s + 'T00:00:00Z');
+  const part = o => d.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
+  const year = s.slice(0, 4) !== todayStr().slice(0, 4) ? ' ' + s.slice(0, 4) : '';
+  return `${part({ weekday: 'short' })} ${d.getUTCDate()} ${part({ month: 'short' })}${year}`;
+}
+function plural(n, word){ return `${n} ${word}${n === 1 ? '' : 's'}`; }
+// First letter of each word in capitals; the rest left as typed.
+function capitaliseWords(s){ return s.replace(/(^|\s)(\S)/g, (m, sp, ch) => sp + ch.toUpperCase()); }
+
+// Browsers report an unreachable server as "Load failed" (Safari) or
+// "Failed to fetch" (Chrome); say what that actually means.
+const NETWORK_ERROR_MSG = "Couldn't reach the server. Check your internet connection and try again. A security app or VPN (such as McAfee) can also block it.";
+function friendlyError(msg){
+  return /load failed|failed to fetch|networkerror|network request failed|fetch failed/i.test(msg || '') ? NETWORK_ERROR_MSG : msg;
+}
+function setStatus(id, msg, isError){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.textContent = isError ? friendlyError(msg) : msg;
+  el.style.color = isError ? 'var(--bad)' : 'var(--good)';
+}
+
+let toastTimer = null;
+function showToast(msg, actionLabel, action, isError){
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = isError ? friendlyError(msg) : msg;
+  t.classList.toggle('error', !!isError);
+  const btn = document.getElementById('toast-action');
+  btn.hidden = !action;
+  btn.textContent = actionLabel || '';
+  btn.onclick = action ? () => { hideToast(); action(); } : null;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, isError ? 7000 : 5000);
+}
+function hideToast(){ document.getElementById('toast').hidden = true; }
+
+// ---------- PRIORITY MATHS ----------
+// The level a deadline has pushed a task up to: the highest level whose
+// "days before" has been reached. Overdue counts as reached for every level.
+function deadlineLevel(daysLeft){
+  if(daysLeft == null) return 0;
+  for(let lvl = 5; lvl >= 1; lvl--){
+    const d = escalation[lvl];
+    if(d != null && daysLeft <= d) return lvl;
+  }
+  return 0;
+}
+// What a task shows as: the priority you gave it, or higher if its deadline
+// has moved it up.
+function decorate(item){
+  const daysLeft = item.deadline ? daysUntil(item.deadline) : null;
+  const raised = deadlineLevel(daysLeft);
+  return { ...item, daysLeft, shown: Math.max(item.priority, raised) };
+}
+function compareTasks(a, b){
+  return (b.shown - a.shown)
+    || ((a.daysLeft == null ? Infinity : a.daysLeft) - (b.daysLeft == null ? Infinity : b.daysLeft) || 0)
+    || (b.priority - a.priority)
+    || String(a.created_at).localeCompare(String(b.created_at));
+}
+function deadlineText(daysLeft, deadline){
+  if(daysLeft < 0) return `Overdue by ${plural(-daysLeft, 'day')}`;
+  if(daysLeft === 0) return 'Due today';
+  if(daysLeft === 1) return 'Due tomorrow';
+  return `Due in ${daysLeft} days · ${fmtDate(deadline)}`;
+}
+function priColour(p){ return `var(--p${p})`; }
+
+// ---------- NAVIGATION ----------
+function switchView(view){
+  if(view !== 'categories' && returnToItemAfterCategory && currentView === 'categories'){
+    // Left the "new category" detour some other way; forget where it came from.
+    returnToItemAfterCategory = false;
+    resetCategoryForm();
+  }
+  currentView = view;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  const tab = view === 'item' ? 'tasks' : view;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tab));
+  document.getElementById('fab').hidden = view !== 'tasks';
+  renderCurrentView();
+  window.scrollTo(0, 0);
+}
+function renderCurrentView(){
+  renderHeader();
+  if(currentView === 'tasks') renderTasks();
+  if(currentView === 'categories') renderCategories();
+  if(currentView === 'settings') renderSettings();
+  if(currentView === 'item') updateDeadlineNote();
+  renderedDay = todayStr();
+}
+function renderHeader(){
+  const open = items.filter(i => !i.done).map(decorate);
+  const late = open.filter(i => i.daysLeft != null && i.daysLeft < 0).length;
+  document.getElementById('head-count').innerHTML = open.length
+    ? `${open.length} to do${late ? ` · <span class="late">${late} overdue</span>` : ''}`
+    : 'All done';
+}
+function categoryById(id){ return categories.find(c => c.id === id) || null; }
+
+// ---------- TASKS (home) ----------
+function filtersKey(){ return 'todoFilters_' + (currentUser ? currentUser.id : ''); }
+function saveFilters(){
+  try{ localStorage.setItem(filtersKey(), JSON.stringify({ cats: [...filters.cats], pris: [...filters.pris] })); } catch(e){}
+}
+function loadFilters(){
+  filters = { cats: new Set(), pris: new Set() };
+  try{
+    const f = JSON.parse(localStorage.getItem(filtersKey()) || 'null');
+    if(f){ filters.cats = new Set(f.cats || []); filters.pris = new Set((f.pris || []).map(Number)); }
+  } catch(e){}
+  pruneFilters();
+}
+// Drop categories that no longer exist from the filter.
+function pruneFilters(){
+  [...filters.cats].forEach(id => { if(id !== 'none' && !categoryById(id)) filters.cats.delete(id); });
+}
+function passesFilter(t){
+  return (!filters.cats.size || filters.cats.has(t.category_id || 'none'))
+    && (!filters.pris.size || filters.pris.has(t.shown));
+}
+function filterCount(){ return filters.cats.size + filters.pris.size; }
+
+function renderTasks(){
+  const open = items.filter(i => !i.done).map(decorate);
+  const shown = open.filter(passesFilter).sort(compareTasks);
+
+  // Filter bar
+  const n = filterCount();
+  document.getElementById('filter-btn').classList.toggle('on', n > 0);
+  const fc = document.getElementById('filter-count');
+  fc.hidden = !n; fc.textContent = n;
+  const parts = [];
+  if(filters.cats.size) parts.push([...filters.cats].map(id => id === 'none' ? 'No category' : categoryById(id).name).join(', '));
+  if(filters.pris.size) parts.push('Priority ' + [...filters.pris].sort((a, b) => b - a).join(', '));
+  document.getElementById('filter-summary').innerHTML = n
+    ? `${escapeHtml(parts.join(' · '))}`
+    : '';
+  renderFilterPanel(open);
+  renderQuickHint();
+
+  // Open tasks, grouped by the priority they show as
+  let html = '';
+  if(!open.length){
+    html = `<div class="empty">Nothing to do. Add a task above, or with the + button.</div>`;
+  } else if(!shown.length){
+    html = `<div class="empty">No tasks match this filter.<br><button class="link-btn" onclick="clearFilters()">Clear filters</button></div>`;
+  } else {
+    for(let p = 5; p >= 0; p--){
+      const group = shown.filter(t => t.shown === p);
+      if(!group.length) continue;
+      html += `<div class="group-head"><span class="bar" style="background:${priColour(p)}"></span>${p} · ${PRIORITIES[p].label}<span class="c">${group.length}</span></div>`;
+      html += group.map(taskHtml).join('');
+    }
+  }
+  document.getElementById('task-list').innerHTML = html;
+
+  // Completed tasks (same filter, newest first)
+  const done = items.filter(i => i.done).map(decorate).filter(t => !filters.cats.size || filters.cats.has(t.category_id || 'none'));
+  done.sort((a, b) => String(b.done_at || '').localeCompare(String(a.done_at || '')));
+  document.getElementById('done-wrap').hidden = !done.length;
+  document.getElementById('done-toggle').textContent = showCompleted ? `Hide completed (${done.length})` : `Show completed (${done.length})`;
+  document.getElementById('done-clear').hidden = !showCompleted;
+  const dl = document.getElementById('done-list');
+  dl.hidden = !showCompleted;
+  dl.innerHTML = showCompleted ? done.slice(0, 100).map(taskHtml).join('') : '';
+}
+
+function taskHtml(t){
+  const cat = categoryById(t.category_id);
+  const meta = [];
+  if(cat) meta.push(`<span class="cat"><i style="background:${cat.colour}"></i>${escapeHtml(cat.name)}</span>`);
+  if(t.done){
+    if(t.done_at) meta.push(`<span>Done ${fmtDate(t.done_at.slice(0, 10))}</span>`);
+  } else {
+    if(t.deadline){
+      const cls = t.daysLeft < 0 ? 'late' : (t.shown === 5 && t.priority < 5 ? 'soon' : '');
+      meta.push(`<span class="${cls}">${deadlineText(t.daysLeft, t.deadline)}</span>`);
+    }
+    if(t.shown > t.priority) meta.push(`<span>Raised from ${t.priority}</span>`);
+  }
+  const firstNote = (t.notes || '').split('\n')[0];
+  return `<div class="task${t.done ? ' is-done' : ''}" data-id="${t.id}">
+    <button class="tick" onclick="tickTask('${t.id}', this)" aria-label="${t.done ? 'Mark as not done' : 'Mark as done'}"><svg viewBox="0 0 24 24" fill="none" stroke="#0F1016" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+    <div class="task-main" onclick="editItem('${t.id}')">
+      <div class="task-title">${escapeHtml(t.title)}</div>
+      ${meta.length ? `<div class="task-meta">${meta.join('')}</div>` : ''}
+      ${firstNote && !t.done ? `<div class="task-note">${escapeHtml(firstNote)}</div>` : ''}
+    </div>
+    ${t.done ? '' : `<div class="pri" style="background:${priColour(t.shown)}" onclick="editItem('${t.id}')">${t.shown}</div>`}
+  </div>`;
+}
+
+function renderFilterPanel(open){
+  const usesNone = filters.cats.has('none') || open.some(t => !t.category_id);
+  const catChips = [...categories].sort((a, b) => a.name.localeCompare(b.name)).map(c =>
+    `<button class="chip${filters.cats.has(c.id) ? ' on' : ''}" onclick="toggleFilter('cats', '${c.id}')"><span class="dot" style="background:${c.colour}"></span>${escapeHtml(c.name)}</button>`);
+  if(usesNone) catChips.push(`<button class="chip${filters.cats.has('none') ? ' on' : ''}" onclick="toggleFilter('cats', 'none')"><span class="dot" style="background:var(--surface);border:1px solid var(--dim)"></span>No category</button>`);
+  document.getElementById('filter-cats').innerHTML = catChips.length ? catChips.join('') : '<span class="note" style="margin:0;">No categories yet. Add them on the Categories tab.</span>';
+  let priChips = '';
+  for(let p = 5; p >= 0; p--){
+    priChips += `<button class="chip${filters.pris.has(p) ? ' on' : ''}" onclick="toggleFilter('pris', ${p})"><span class="dot" style="background:${priColour(p)}"></span>${p} · ${PRIORITIES[p].label}</button>`;
+  }
+  document.getElementById('filter-pris').innerHTML = priChips;
+}
+function toggleFilterPanel(){
+  const panel = document.getElementById('filter-panel');
+  panel.hidden = !panel.hidden;
+}
+function toggleFilter(kind, value){
+  const set = filters[kind];
+  set.has(value) ? set.delete(value) : set.add(value);
+  saveFilters();
+  renderTasks();
+}
+function clearFilters(){
+  filters.cats.clear(); filters.pris.clear();
+  saveFilters();
+  renderTasks();
+}
+// Show just one category's tasks (from the Categories tab).
+function showCategoryTasks(id){
+  filters.cats = new Set([id]); filters.pris.clear();
+  saveFilters();
+  switchView('tasks');
+}
+function toggleCompleted(){ showCompleted = !showCompleted; renderTasks(); }
+
+// New tasks go into whatever single category / priority is being filtered
+// on, so they show up in the list you're looking at.
+function newTaskDefaults(){
+  const cats = [...filters.cats], pris = [...filters.pris];
+  return {
+    category_id: cats.length === 1 && cats[0] !== 'none' ? cats[0] : null,
+    priority: pris.length === 1 ? pris[0] : 0
+  };
+}
+function renderQuickHint(){
+  const d = newTaskDefaults();
+  const cat = categoryById(d.category_id);
+  document.getElementById('quick-hint').innerHTML =
+    `Adds ${cat ? `to <strong>${escapeHtml(cat.name)}</strong>` : 'with no category'} at priority ${d.priority}, no deadline. <a onclick="quickMore()">More options</a>`;
+}
+async function quickAdd(){
+  const input = document.getElementById('quick-title');
+  const title = input.value.trim();
+  if(!title){ input.focus(); return; }
+  const d = newTaskDefaults();
+  input.value = '';
+  const { error } = await sb.from('todo_items').insert({ owner_id: currentUser.id, title, priority: d.priority, category_id: d.category_id });
+  if(error){ input.value = title; showToast(error.message, null, null, true); return; }
+  await loadData();
+  renderCurrentView();
+  input.focus();
+}
+function quickMore(){
+  const title = val('quick-title').trim();
+  document.getElementById('quick-title').value = '';
+  startNewItem(title);
+}
+
+// Ticking fades the task out, then moves it to completed (with an undo).
+function tickTask(id, btn){
+  const item = items.find(i => i.id === id);
+  if(!item) return;
+  if(item.done){ setDone(id, false); return; }
+  btn.closest('.task').classList.add('completing');
+  setTimeout(() => setDone(id, true), 280);
+}
+async function setDone(id, done){
+  const item = items.find(i => i.id === id);
+  if(!item) return;
+  const before = { done: item.done, done_at: item.done_at };
+  item.done = done;
+  item.done_at = done ? new Date().toISOString() : null;
+  renderCurrentView();
+  if(done) showToast(`Done: ${item.title}`, 'Undo', () => setDone(id, false));
+  const { error } = await sb.from('todo_items').update({ done: item.done, done_at: item.done_at }).eq('id', id);
+  if(error){
+    Object.assign(item, before);
+    renderCurrentView();
+    showToast(`Couldn't save that: ${error.message}`, null, null, true);
+  }
+}
+async function clearCompleted(){
+  const done = items.filter(i => i.done && (!filters.cats.size || filters.cats.has(i.category_id || 'none')));
+  if(!done.length) return;
+  if(!confirm(`Delete ${plural(done.length, 'completed task')}${filters.cats.size ? ' in the categories you have filtered' : ''}? This cannot be undone.`)) return;
+  const { error } = await sb.from('todo_items').delete().in('id', done.map(i => i.id));
+  if(error){ showToast(error.message, null, null, true); return; }
+  await loadData();
+  renderCurrentView();
+}
+
+// ---------- ADD / EDIT A TASK ----------
+function populateItemCategories(selected){
+  const opts = ['<option value="">No category</option>']
+    .concat([...categories].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`))
+    .concat('<option value="__new">+ New category…</option>');
+  const sel = document.getElementById('i-category');
+  sel.innerHTML = opts.join('');
+  sel.value = selected || '';
+  itemCategoryBefore = sel.value;
+}
+function renderPriorityPicker(){
+  let html = '';
+  for(let p = 0; p <= 5; p++){
+    const on = p === formPriority;
+    html += `<button type="button" class="${on ? 'active' : ''}" style="${on ? `background:${priColour(p)}` : `color:${priColour(p)}`}" onclick="setFormPriority(${p})">${p}</button>`;
+  }
+  document.getElementById('i-priority').innerHTML = html;
+  document.getElementById('i-priority-desc').textContent = PRIORITIES[formPriority].desc;
+}
+function setFormPriority(p){
+  formPriority = p;
+  renderPriorityPicker();
+  updateDeadlineNote();
+}
+function setDeadlineIn(n){
+  document.getElementById('i-deadline').value = n == null ? '' : addDays(todayStr(), n);
+  updateDeadlineNote();
+}
+// Explains what the deadline does to the priority, and when it moves up next.
+function updateDeadlineNote(){
+  const deadline = val('i-deadline');
+  const el = document.getElementById('i-deadline-note');
+  if(!deadline){ el.textContent = 'No deadline, so it stays at the priority you set.'; return; }
+  const daysLeft = daysUntil(deadline);
+  const shown = Math.max(formPriority, deadlineLevel(daysLeft));
+  let text = deadlineText(daysLeft, deadline) + '.';
+  if(shown > formPriority) text += ` Shows as priority ${shown} now.`;
+  const steps = [];
+  for(let lvl = shown + 1; lvl <= 5; lvl++){
+    const d = escalation[lvl];
+    if(d == null) continue;
+    const from = addDays(deadline, -d);
+    if(daysUntil(from) > 0) steps.push(`${lvl} on ${fmtDate(from)}`);
+  }
+  if(steps.length) text += ` Moves up to ${steps.join(', ')}.`;
+  el.textContent = text;
+}
+function resetItemForm(){
+  editingItemId = null;
+  document.getElementById('item-form-title').textContent = 'New task';
+  document.getElementById('i-save-btn').textContent = 'Add task';
+  document.getElementById('i-delete-btn').hidden = true;
+  ['i-title', 'i-deadline', 'i-notes'].forEach(id => document.getElementById(id).value = '');
+  setStatus('i-status', '', false);
+}
+function startNewItem(title){
+  resetItemForm();
+  const d = newTaskDefaults();
+  document.getElementById('i-title').value = title || '';
+  populateItemCategories(d.category_id);
+  formPriority = d.priority;
+  renderPriorityPicker();
+  switchView('item');
+  if(!title) document.getElementById('i-title').focus();
+}
+function editItem(id){
+  const item = items.find(i => i.id === id);
+  if(!item) return;
+  resetItemForm();
+  editingItemId = id;
+  document.getElementById('item-form-title').textContent = item.done ? 'Edit task (done)' : 'Edit task';
+  document.getElementById('i-save-btn').textContent = 'Save changes';
+  document.getElementById('i-delete-btn').hidden = false;
+  document.getElementById('i-title').value = item.title;
+  document.getElementById('i-deadline').value = item.deadline || '';
+  document.getElementById('i-notes').value = item.notes || '';
+  populateItemCategories(item.category_id);
+  formPriority = item.priority;
+  renderPriorityPicker();
+  switchView('item');
+}
+function cancelItem(){
+  resetItemForm();
+  switchView('tasks');
+}
+// "+ New category…" goes to the category form and comes back here after.
+function onItemCategoryChange(){
+  const sel = document.getElementById('i-category');
+  if(sel.value !== '__new'){ itemCategoryBefore = sel.value; return; }
+  sel.value = itemCategoryBefore;
+  resetCategoryForm();
+  returnToItemAfterCategory = true;
+  switchView('categories');
+  document.getElementById('c-edit-actions').hidden = false;
+  document.getElementById('c-delete-btn').hidden = true;
+  document.getElementById('c-name').focus();
+}
+async function saveItem(){
+  const title = val('i-title').trim();
+  if(!title){ setStatus('i-status', 'Give the task a name.', true); document.getElementById('i-title').focus(); return; }
+  const cat = val('i-category');
+  const row = {
+    title,
+    category_id: cat && cat !== '__new' ? cat : null,
+    priority: formPriority,
+    deadline: val('i-deadline') || null,
+    notes: val('i-notes').trim() || null
+  };
+  setStatus('i-status', 'Saving…', false);
+  const wasEditing = !!editingItemId;
+  const { error } = wasEditing
+    ? await sb.from('todo_items').update(row).eq('id', editingItemId)
+    : await sb.from('todo_items').insert({ ...row, owner_id: currentUser.id });
+  if(error){ setStatus('i-status', error.message, true); return; }
+  await loadData();
+  resetItemForm();
+  switchView('tasks');
+  showToast(wasEditing ? 'Task saved.' : `Added: ${title}`);
+}
+async function deleteItem(){
+  if(!editingItemId) return;
+  if(!confirm('Delete this task?')) return;
+  const { error } = await sb.from('todo_items').delete().eq('id', editingItemId);
+  if(error){ setStatus('i-status', error.message, true); return; }
+  await loadData();
+  resetItemForm();
+  switchView('tasks');
+  showToast('Task deleted.');
+}
+
+// ---------- CATEGORIES ----------
+function renderColourSwatches(){
+  document.getElementById('c-colours').innerHTML = CATEGORY_COLOURS.map(c =>
+    `<button type="button" class="swatch${c === categoryColour ? ' on' : ''}" style="background:${c}" onclick="pickColour('${c}')" aria-label="Colour"></button>`).join('');
+}
+function pickColour(c){ categoryColour = c; renderColourSwatches(); }
+function renderCategories(){
+  renderColourSwatches();
+  const list = document.getElementById('cat-list');
+  if(!categories.length){
+    list.innerHTML = '<div class="empty">No categories yet. Add one above, e.g. Truck, Farm, House or Shopping.</div>';
+    return;
+  }
+  list.innerHTML = [...categories].sort((a, b) => a.name.localeCompare(b.name)).map(c => {
+    const n = items.filter(i => !i.done && i.category_id === c.id).length;
+    return `<div class="cat-row">
+      <span class="dot" style="background:${c.colour}"></span>
+      <div class="name" onclick="editCategory('${c.id}')"><strong>${escapeHtml(c.name)}</strong><small>${n ? `${n} to do` : 'Nothing to do'} · tap to edit</small></div>
+      <button class="btn ghost small" onclick="showCategoryTasks('${c.id}')">View</button>
+    </div>`;
+  }).join('');
+}
+function resetCategoryForm(){
+  editingCategoryId = null;
+  // A colour not used yet, so new categories look different from each other.
+  categoryColour = CATEGORY_COLOURS.find(c => !categories.some(cat => cat.colour === c)) || CATEGORY_COLOURS[0];
+  document.getElementById('c-name').value = '';
+  document.getElementById('cat-form-title').textContent = 'Add a category';
+  document.getElementById('c-save-btn').textContent = 'Add category';
+  document.getElementById('c-edit-actions').hidden = true;
+  document.getElementById('c-delete-btn').hidden = false;
+  setStatus('c-status', '', false);
+  renderColourSwatches();
+}
+function editCategory(id){
+  const c = categoryById(id);
+  if(!c) return;
+  resetCategoryForm();
+  editingCategoryId = id;
+  categoryColour = c.colour;
+  document.getElementById('c-name').value = c.name;
+  document.getElementById('cat-form-title').textContent = 'Edit category';
+  document.getElementById('c-save-btn').textContent = 'Save changes';
+  document.getElementById('c-edit-actions').hidden = false;
+  renderColourSwatches();
+  window.scrollTo(0, 0);
+}
+function cancelCategory(){
+  if(returnToItemAfterCategory){
+    returnToItemAfterCategory = false;
+    resetCategoryForm();
+    switchView('item');
+    return;
+  }
+  resetCategoryForm();
+}
+async function saveCategory(){
+  const name = capitaliseWords(val('c-name').trim());
+  if(!name){ setStatus('c-status', 'Give the category a name.', true); return; }
+  const clash = categories.find(c => c.name.toLowerCase() === name.toLowerCase() && c.id !== editingCategoryId);
+  if(clash){ setStatus('c-status', `You already have a category called ${clash.name}.`, true); return; }
+  setStatus('c-status', 'Saving…', false);
+  const { error } = editingCategoryId
+    ? await sb.from('todo_categories').update({ name, colour: categoryColour }).eq('id', editingCategoryId)
+    : await sb.from('todo_categories').insert({ owner_id: currentUser.id, name, colour: categoryColour });
+  if(error){ setStatus('c-status', error.message, true); return; }
+  await loadData();
+  if(returnToItemAfterCategory){
+    returnToItemAfterCategory = false;
+    const made = categories.find(c => c.name.toLowerCase() === name.toLowerCase());
+    populateItemCategories(made ? made.id : '');
+    resetCategoryForm();
+    switchView('item');
+    return;
+  }
+  const wasEditing = !!editingCategoryId;
+  resetCategoryForm();
+  renderCategories();
+  setStatus('c-status', wasEditing ? 'Category saved.' : `${name} added.`, false);
+}
+async function deleteCategory(){
+  const c = categoryById(editingCategoryId);
+  if(!c) return;
+  const n = items.filter(i => i.category_id === c.id).length;
+  if(!confirm(n
+    ? `Delete the ${c.name} category? Its ${plural(n, 'task')} will stay, with no category.`
+    : `Delete the ${c.name} category?`)) return;
+  const { error } = await sb.from('todo_categories').delete().eq('id', c.id);
+  if(error){ setStatus('c-status', error.message, true); return; }
+  // Its tasks lose their category (the database does the same).
+  items.forEach(i => { if(i.category_id === c.id) i.category_id = null; });
+  await loadData();
+  pruneFilters(); saveFilters();
+  resetCategoryForm();
+  renderCategories();
+  setStatus('c-status', `${c.name} deleted.`, false);
+}
+
+// ---------- SETTINGS ----------
+function renderSettings(){
+  document.getElementById('a-email').textContent = currentUser ? `Logged in as ${currentUser.email}` : '';
+  let html = '';
+  for(let lvl = 5; lvl >= 1; lvl--){
+    html += `<div class="esc-row">
+      <div class="lvl"><span class="pri" style="background:${priColour(lvl)}">${lvl}</span><div>${PRIORITIES[lvl].label}</div></div>
+      <input type="number" inputmode="numeric" min="0" max="365" step="1" id="esc-${lvl}" value="${escalation[lvl] == null ? '' : escalation[lvl]}" placeholder="Off">
+      <span>days before</span>
+    </div>`;
+  }
+  document.getElementById('esc-rows').innerHTML = html;
+}
+function readEscalationForm(){
+  const out = {};
+  for(let lvl = 5; lvl >= 1; lvl--){
+    const raw = val('esc-' + lvl).trim();
+    if(raw === ''){ out[lvl] = null; continue; }
+    const n = Number(raw);
+    if(!Number.isInteger(n) || n < 0 || n > 365) return { error: `Priority ${lvl}: enter a whole number of days from 0 to 365, or leave it empty.` };
+    out[lvl] = n;
+  }
+  // Higher priorities have to start closer to the deadline than lower ones.
+  for(let hi = 5; hi >= 2; hi--){
+    for(let lo = hi - 1; lo >= 1; lo--){
+      if(out[hi] != null && out[lo] != null && out[hi] >= out[lo]){
+        return { error: `Priority ${hi} has to start closer to the deadline than priority ${lo}, so give it fewer days.` };
+      }
+    }
+  }
+  return { values: out };
+}
+async function saveSettings(){
+  const r = readEscalationForm();
+  if(r.error){ setStatus('s-status', r.error, true); return; }
+  setStatus('s-status', 'Saving…', false);
+  const v = r.values;
+  const { error } = await sb.from('todo_settings').upsert({
+    owner_id: currentUser.id,
+    days_to_5: v[5], days_to_4: v[4], days_to_3: v[3], days_to_2: v[2], days_to_1: v[1],
+    updated_at: new Date().toISOString()
+  });
+  if(error){ setStatus('s-status', error.message, true); return; }
+  escalation = v;
+  renderHeader();
+  setStatus('s-status', 'Saved. Task priorities have been updated.', false);
+}
+function resetSettings(){
+  for(let lvl = 5; lvl >= 1; lvl--) document.getElementById('esc-' + lvl).value = DEFAULT_ESCALATION[lvl];
+  setStatus('s-status', 'Defaults filled in. Tap Save to use them.', false);
+}
+
+// ---------- DATA ----------
+async function loadData(){
+  const [cRes, iRes, sRes] = await Promise.all([
+    sb.from('todo_categories').select('*').eq('owner_id', currentUser.id).order('name', { ascending: true }),
+    sb.from('todo_items').select('*').eq('owner_id', currentUser.id).order('created_at', { ascending: true }),
+    sb.from('todo_settings').select('*').eq('owner_id', currentUser.id)
+  ]);
+  const err = cRes.error || iRes.error || sRes.error;
+  const banner = document.getElementById('data-error');
+  banner.hidden = !err;
+  if(err){
+    banner.textContent = /does not exist|schema cache/i.test(err.message)
+      ? `The to-do tables aren't set up in the database yet. Run db-setup.sql in the Supabase SQL editor, then refresh. (${err.message})`
+      : `Couldn't load your tasks: ${friendlyError(err.message)}`;
+    if(cRes.error && iRes.error) return; // keep what's on screen
+  }
+  categories = cRes.data || [];
+  items = (iRes.data || []).map(r => ({ ...r, priority: Number(r.priority) || 0 }));
+  const s = sRes.data && sRes.data[0];
+  escalation = s
+    ? { 5: s.days_to_5, 4: s.days_to_4, 3: s.days_to_3, 2: s.days_to_2, 1: s.days_to_1 }
+    : { ...DEFAULT_ESCALATION };
+  pruneFilters();
+}
+
+async function deleteAllData(){
+  if(!confirm('Delete every task, category and setting you have here? This cannot be undone.')) return;
+  if(!confirm('Really sure? There is no way to get them back.')) return;
+  const results = [
+    await sb.from('todo_items').delete().eq('owner_id', currentUser.id),
+    await sb.from('todo_categories').delete().eq('owner_id', currentUser.id),
+    await sb.from('todo_settings').delete().eq('owner_id', currentUser.id)
+  ];
+  const failed = results.find(r => r.error);
+  if(failed){ setStatus('a-delete-status', failed.error.message, true); return; }
+  await loadData();
+  filters.cats.clear(); filters.pris.clear(); saveFilters();
+  renderCurrentView();
+  setStatus('a-delete-status', 'All to-do data deleted.', false);
+}
+
+// ---------- AUTH ----------
+function toggleAuthMode(){
+  isSignup = !isSignup;
+  document.getElementById('auth-title').textContent = isSignup ? 'Sign up' : 'Log in';
+  document.getElementById('auth-submit-btn').textContent = isSignup ? 'Sign up' : 'Log in';
+  document.getElementById('auth-toggle').innerHTML = isSignup
+    ? 'Already have an account? <a onclick="toggleAuthMode()">Log in</a>'
+    : "Don't have an account? <a onclick=\"toggleAuthMode()\">Sign up</a>";
+  document.getElementById('auth-status').textContent = '';
+}
+
+async function submitAuth(){
+  const email = val('auth-email').trim().toLowerCase();
+  const password = val('auth-password');
+  if(!email || !password){ setStatus('auth-status', 'Enter both an email and a password.', true); return; }
+  setStatus('auth-status', isSignup ? 'Signing up…' : 'Logging in…', false);
+  document.getElementById('auth-status').style.color = 'var(--dim)';
+  const result = isSignup
+    ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.href.split('#')[0] } })
+    : await sb.auth.signInWithPassword({ email, password });
+  if(result.error){ setStatus('auth-status', result.error.message, true); return; }
+  if(isSignup && !result.data.session){
+    setStatus('auth-status', 'Account created. Check your email to confirm, then log in.', false);
+    return;
+  }
+  await onLoggedIn(result.data.session.user);
+}
+
+async function forgotPassword(){
+  const email = val('auth-email').trim().toLowerCase();
+  if(!email){
+    setStatus('auth-status', 'Enter your email above first, then tap "Forgot password?".', true);
+    document.getElementById('auth-email').focus();
+    return;
+  }
+  setStatus('auth-status', 'Sending reset link…', false);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split('#')[0] });
+  if(error){ setStatus('auth-status', error.message, true); return; }
+  setStatus('auth-status', `If an account exists for ${email}, a reset link is on its way. Check your inbox (and spam folder).`, false);
+}
+
+async function onLoggedIn(user){
+  currentUser = user;
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('reset-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  await loadData();
+  loadFilters();
+  resetItemForm();
+  resetCategoryForm();
+  switchView('tasks');
+}
+
+async function checkExistingSession(){
+  const { data } = await sb.auth.getSession();
+  if(data && data.session && data.session.user){
+    if(inPasswordRecovery){ showResetScreen(data.session.user); return; }
+    await onLoggedIn(data.session.user);
+  }
+}
+
+async function logout(){
+  await sb.auth.signOut();
+  currentUser = null;
+  categories = [];
+  items = [];
+  hideToast();
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'block';
+}
+
+async function changePassword(){
+  const pw = val('a-new-password'), pw2 = val('a-confirm-password');
+  if(!pw || pw.length < 6){ setStatus('a-password-status', 'Password must be at least 6 characters.', true); return; }
+  if(pw !== pw2){ setStatus('a-password-status', "Passwords don't match.", true); return; }
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if(error){ setStatus('a-password-status', error.message, true); return; }
+  document.getElementById('a-new-password').value = '';
+  document.getElementById('a-confirm-password').value = '';
+  setStatus('a-password-status', 'Password updated.', false);
+}
+
+function showResetScreen(user){
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('reset-screen').style.display = 'block';
+  if(user && user.email) document.getElementById('reset-email-note').textContent = `Choose a new password for ${user.email}.`;
+}
+
+function hideResetScreen(){
+  inPasswordRecovery = false;
+  document.getElementById('reset-screen').style.display = 'none';
+  document.getElementById('reset-new-password').value = '';
+  document.getElementById('reset-confirm-password').value = '';
+  setStatus('reset-status', '', false);
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+async function saveNewPassword(){
+  const pw = val('reset-new-password'), pw2 = val('reset-confirm-password');
+  if(!pw || pw.length < 6){ setStatus('reset-status', 'Password must be at least 6 characters.', true); return; }
+  if(pw !== pw2){ setStatus('reset-status', "Passwords don't match.", true); return; }
+  const btn = document.getElementById('reset-submit-btn');
+  btn.disabled = true;
+  setStatus('reset-status', 'Saving…', false);
+  const { data, error } = await sb.auth.updateUser({ password: pw });
+  btn.disabled = false;
+  if(error){ setStatus('reset-status', error.message, true); return; }
+  hideResetScreen();
+  await onLoggedIn(data.user);
+}
+
+async function cancelPasswordReset(){
+  hideResetScreen();
+  await sb.auth.signOut();
+  document.getElementById('auth-screen').style.display = 'block';
+  setStatus('auth-status', 'Password not changed. Log in with your current password, or tap "Forgot password?" to try again.', false);
+  document.getElementById('auth-status').style.color = 'var(--dim)';
+}
+
+function handleAuthRedirectHash(){
+  const hash = window.location.hash;
+  if(!hash || hash.length < 2) return;
+  const params = new URLSearchParams(hash.slice(1));
+  if(!(params.get('error') || params.get('error_code'))) return;
+  setStatus('auth-status', params.get('error_code') === 'otp_expired'
+    ? 'That email link has expired or was already used. To reset your password, enter your email below and tap "Forgot password?" for a new link.'
+    : (params.get('error_description') || 'That link has expired or was already used.'), true);
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+// ---------- INSTALL ----------
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-btn').hidden = false;
+});
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if(!deferredPrompt) return;
+  document.getElementById('install-btn').hidden = true;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+});
+
+// Priorities depend on today's date, so redraw when the app is reopened on
+// a new day (or left open past midnight). The settings form is left alone
+// so nothing typed there is lost.
+function refreshIfNewDay(){
+  if(!currentUser || renderedDay === todayStr()) return;
+  if(currentView === 'settings'){ renderHeader(); renderedDay = todayStr(); return; }
+  renderCurrentView();
+}
+
+function init(){
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  ['auth-email', 'auth-password'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if(e.key === 'Enter') submitAuth(); }));
+  document.getElementById('quick-title').addEventListener('keydown', e => { if(e.key === 'Enter') quickAdd(); });
+  document.getElementById('c-name').addEventListener('keydown', e => { if(e.key === 'Enter') saveCategory(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) refreshIfNewDay(); });
+  setInterval(refreshIfNewDay, 60000);
+  handleAuthRedirectHash();
+  checkExistingSession();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
