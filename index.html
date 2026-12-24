@@ -1036,10 +1036,15 @@ async function saveItem(){
     category_id: cat && cat !== '__new' ? cat : null,
     priority: formPriority,
     deadline: val('i-deadline') || null,
-    notes: val('i-notes').trim() || null,
-    repeat_unit: repeatUnit || null,
-    repeat_every: repeatUnit ? Number(repeatEvery) || 1 : null
+    notes: val('i-notes').trim() || null
   };
+  // Only send the repeat columns when they're in use, so saving still works
+  // before the repeat SQL has been run.
+  const editing = editingItemId && items.find(i => i.id === editingItemId);
+  if(repeatUnit || (editing && editing.repeat_unit)){
+    row.repeat_unit = repeatUnit || null;
+    row.repeat_every = repeatUnit ? Number(repeatEvery) || 1 : null;
+  }
   setStatus('i-status', 'Saving…', false);
   const wasEditing = !!editingItemId;
   const { error } = wasEditing
