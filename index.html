@@ -150,6 +150,29 @@
   .tab{flex:1;background:none;border:0;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:6px 0;cursor:pointer;}
   .tab svg{width:23px;height:23px;}
   .tab.active{color:var(--accent);}
+  /* Calendar */
+  .cal-card{padding:14px 12px;}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .cal-title{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;}
+  .cal-title .link-btn{font-size:13px;padding:0;}
+  .cal-nav{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .cal-nav svg{width:18px;height:18px;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .cal-days span{text-align:center;color:var(--dim);font-size:11.5px;font-weight:700;padding:2px 0 6px;}
+  .cal-cell{position:relative;aspect-ratio:1;border:0;border-radius:10px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;}
+  .cal-cell.other{color:#555A70;}
+  .cal-cell.today{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--accent);}
+  .cal-cell.has{font-weight:800;}
+  .cal-cell.sel{background:var(--accent);color:var(--ink);}
+  .cal-cell i{display:flex;gap:2px;height:5px;}
+  .cal-cell i b{width:5px;height:5px;border-radius:50%;}
+  .cal-cell i b.rep{background:none !important;box-shadow:inset 0 0 0 1.5px currentColor;}
+  .cal-cell.sel i b{box-shadow:0 0 0 1px var(--ink);}
+  .cal-cell.over i b{outline:1.5px solid var(--bad);outline-offset:1px;}
+  .cal-key{display:flex;flex-wrap:wrap;gap:12px;color:var(--dim);font-size:12px;margin:10px 4px 0;}
+  .cal-key b{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;}
+  .rep-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px dashed var(--border);border-radius:12px;margin-bottom:8px;color:var(--dim);font-size:14px;cursor:pointer;}
+  .rep-row .dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px currentColor;}
 
   /* Auth */
   .auth{max-width:400px;margin:0 auto;padding:calc(56px + env(safe-area-inset-top)) 18px 40px;}
@@ -246,6 +269,23 @@
       </div>
     </section>
 
+    <!-- CALENDAR -->
+    <section class="view" id="view-calendar">
+      <div class="card cal-card">
+        <div class="cal-head">
+          <button class="cal-nav" onclick="moveMonth(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <div class="cal-title"><span id="cal-month"></span><button class="link-btn" id="cal-today-btn" onclick="calToday()" hidden>Today</button></div>
+          <button class="cal-nav" onclick="moveMonth(1)" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        </div>
+        <div class="cal-grid cal-days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="cal-key"><span><b style="background:var(--p3)"></b>Due (colour = priority)</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--dim)"></b>Repeat coming up</span></div>
+      </div>
+      <div id="cal-day"></div>
+      <div class="section-title">Repeating tasks</div>
+      <div id="cal-repeats"></div>
+    </section>
+
     <!-- ADD / EDIT A TASK -->
     <section class="view" id="view-item">
       <div class="card">
@@ -267,6 +307,20 @@
             <button class="chip quiet" onclick="setDeadlineIn(null)">No deadline</button>
           </div>
           <div class="note" id="i-deadline-note"></div>
+        </div>
+        <div class="field">
+          <label class="lbl" for="i-repeat">Repeat</label>
+          <select id="i-repeat" onchange="onRepeatChange()">
+            <option value="">Doesn't repeat</option>
+            <option value="day:1">Every day</option>
+            <option value="week:1">Every week</option>
+            <option value="week:2">Every 2 weeks</option>
+            <option value="month:1">Every month</option>
+            <option value="month:3">Every 3 months</option>
+            <option value="month:6">Every 6 months</option>
+            <option value="year:1">Every year</option>
+          </select>
+          <div class="note" id="i-repeat-note">When you tick it off, the next one is added with the next due date.</div>
         </div>
         <div class="field"><label class="lbl" for="i-notes">Notes (optional)</label><textarea id="i-notes"></textarea></div>
         <button class="btn" onclick="saveItem()" id="i-save-btn">Add task</button>
@@ -340,6 +394,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 6 1.5 1.5L8 4.5"/><path d="m3.5 12.5 1.5 1.5L8 11"/><path d="m3.5 19 1.5 1.5L8 17.5"/><path d="M11 6h10M11 12.5h10M11 19h10"/></svg>
         Tasks
       </button>
+      <button class="tab" data-view="calendar" onclick="switchView('calendar')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+        Calendar
+      </button>
       <button class="tab" data-view="categories" onclick="switchView('categories')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
         Categories
@@ -391,6 +449,8 @@ let categories = [];
 let items = [];
 let escalation = { ...DEFAULT_ESCALATION };
 let currentView = 'tasks';
+let itemReturnView = 'tasks';   // where the task form goes back to
+let calMonth = null, calSelected = null;
 let filters = { cats: new Set(), pris: new Set() }; // cats holds category ids, or 'none'
 let showCompleted = false;
 let editingItemId = null;
@@ -484,6 +544,120 @@ function deadlineText(daysLeft, deadline){
 }
 function priColour(p){ return `var(--p${p})`; }
 
+// ---------- REPEATS ----------
+const REPEAT_TEXT = { 'day:1': 'Every day', 'week:1': 'Every week', 'week:2': 'Every 2 weeks', 'month:1': 'Every month',
+  'month:3': 'Every 3 months', 'month:6': 'Every 6 months', 'year:1': 'Every year' };
+function repeatText(t){
+  if(!t.repeat_unit) return '';
+  const key = `${t.repeat_unit}:${t.repeat_every || 1}`;
+  return REPEAT_TEXT[key] || `Every ${t.repeat_every} ${t.repeat_unit}s`;
+}
+// The date one repeat after s. Months keep the same day, or the month's last
+// day if it's shorter (31 Jan, then 28 Feb, then 31 Mar).
+function nextRepeat(s, unit, every){
+  const n = Number(every) || 1;
+  if(unit === 'day') return addDays(s, n);
+  if(unit === 'week') return addDays(s, 7 * n);
+  const [y, m, d] = s.split('-').map(Number);
+  const months = unit === 'year' ? 12 * n : n;
+  const total = (y * 12 + (m - 1)) + months;
+  const ny = Math.floor(total / 12), nm = total % 12 + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+// Repeats of t after its deadline, up to and including 'until' (for the calendar).
+function futureRepeats(t, until){
+  const out = [];
+  if(!t.repeat_unit || !t.deadline || t.done) return out;
+  // Months are worked out from the original day, so 31st stays 31st where it can.
+  let i = 1, d = nextRepeat(t.deadline, t.repeat_unit, t.repeat_every);
+  while(d <= until && out.length < 400){
+    out.push(d);
+    i++;
+    d = t.repeat_unit === 'day' || t.repeat_unit === 'week'
+      ? nextRepeat(d, t.repeat_unit, t.repeat_every)
+      : nextRepeat(t.deadline, t.repeat_unit, (Number(t.repeat_every) || 1) * i);
+  }
+  return out;
+}
+
+// ---------- CALENDAR ----------
+// Open tasks due on each day, plus the next few repeats of repeating tasks.
+function calendarEntries(from, to){
+  const byDay = {};
+  const add = (date, e) => (byDay[date] = byDay[date] || []).push(e);
+  items.filter(i => !i.done).map(decorate).forEach(t => {
+    if(t.deadline && t.deadline >= from && t.deadline <= to) add(t.deadline, { t, rep: false });
+    futureRepeats(t, to).filter(d => d >= from).forEach(d => add(d, { t, rep: true }));
+  });
+  Object.values(byDay).forEach(list => list.sort((a, b) => a.rep - b.rep || b.t.shown - a.t.shown));
+  return byDay;
+}
+function moveMonth(n){
+  const [y, m] = calMonth.split('-').map(Number);
+  const t = y * 12 + (m - 1) + n;
+  calMonth = `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`;
+  calSelected = null;
+  renderCalendar();
+}
+function calToday(){ calMonth = todayStr().slice(0, 7); calSelected = todayStr(); renderCalendar(); }
+function pickDay(date){
+  calSelected = calSelected === date ? null : date;
+  if(date.slice(0, 7) !== calMonth){ calMonth = date.slice(0, 7); }
+  renderCalendar();
+}
+function renderCalendar(){
+  const today = todayStr();
+  if(!calMonth) calMonth = today.slice(0, 7);
+  const [y, m] = calMonth.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  document.getElementById('cal-month').textContent = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  document.getElementById('cal-today-btn').hidden = calMonth === today.slice(0, 7);
+  const lead = (first.getUTCDay() + 6) % 7;   // weeks start on Monday
+  const start = Date.UTC(y, m - 1, 1 - lead);
+  const cells = Math.ceil((lead + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7) * 7;
+  const from = new Date(start).toISOString().slice(0, 10);
+  const to = new Date(start + (cells - 1) * 86400000).toISOString().slice(0, 10);
+  const byDay = calendarEntries(from, to);
+  let html = '';
+  for(let i = 0; i < cells; i++){
+    const d = new Date(start + i * 86400000);
+    const date = d.toISOString().slice(0, 10);
+    const list = byDay[date] || [];
+    const cls = ['cal-cell'];
+    if(date.slice(0, 7) !== calMonth) cls.push('other');
+    if(date === today) cls.push('today');
+    if(list.length) cls.push('has');
+    if(date < today && list.some(e => !e.rep)) cls.push('over');
+    if(date === calSelected) cls.push('sel');
+    const dots = list.length ? `<i>${list.slice(0, 4).map(e =>
+      `<b class="${e.rep ? 'rep' : ''}" style="${e.rep ? 'color:' + priColour(e.t.priority) : 'background:' + priColour(e.t.shown)}"></b>`).join('')}</i>` : '<i></i>';
+    html += `<button class="${cls.join(' ')}" onclick="pickDay('${date}')" aria-label="${date}${list.length ? ', ' + list.length + ' task' + (list.length > 1 ? 's' : '') : ''}">${d.getUTCDate()}${dots}</button>`;
+  }
+  document.getElementById('cal-grid').innerHTML = html;
+
+  // The picked day
+  const dayEl = document.getElementById('cal-day');
+  if(calSelected){
+    const list = calendarEntries(calSelected, calSelected)[calSelected] || [];
+    const due = list.filter(e => !e.rep), reps = list.filter(e => e.rep);
+    dayEl.innerHTML = `<div class="section-title">${escapeHtml(fmtDate(calSelected))}${calSelected < today && due.length ? ' · overdue' : ''}</div>`
+      + due.map(e => taskHtml(e.t)).join('')
+      + reps.map(e => `<div class="rep-row" style="color:${priColour(e.t.priority)}" onclick="editItem('${e.t.id}')"><span class="dot"></span><span style="color:var(--text)">${escapeHtml(e.t.title)}</span><span style="margin-left:auto;white-space:nowrap">↻ ${escapeHtml(repeatText(e.t))}</span></div>`).join('')
+      + (list.length ? '' : '<div class="empty" style="padding:12px 8px;">Nothing due on this day.</div>')
+      + `<button class="btn small" onclick="startNewItemOn('${calSelected}')">+ New task for this day</button>`;
+  } else {
+    dayEl.innerHTML = '';
+  }
+
+  // All the repeating tasks
+  const reps = items.filter(i => !i.done && i.repeat_unit).map(decorate)
+    .sort((a, b) => String(a.deadline || '').localeCompare(String(b.deadline || '')));
+  document.getElementById('cal-repeats').innerHTML = reps.length
+    ? reps.map(taskHtml).join('')
+    : '<div class="empty">No repeating tasks yet. When adding or editing a task, pick how often it repeats.</div>';
+}
+
 // ---------- NAVIGATION ----------
 function switchView(view){
   if(view !== 'categories' && returnToItemAfterCategory && currentView === 'categories'){
@@ -493,7 +667,8 @@ function switchView(view){
   }
   currentView = view;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
-  const tab = view === 'item' ? 'tasks' : view;
+  if(view === 'tasks' || view === 'calendar') itemReturnView = view;
+  const tab = view === 'item' ? itemReturnView : view;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tab));
   document.getElementById('fab').hidden = view !== 'tasks';
   renderCurrentView();
@@ -502,6 +677,7 @@ function switchView(view){
 function renderCurrentView(){
   renderHeader();
   if(currentView === 'tasks') renderTasks();
+  if(currentView === 'calendar') renderCalendar();
   if(currentView === 'categories') renderCategories();
   if(currentView === 'settings') renderSettings();
   if(currentView === 'item') updateDeadlineNote();
@@ -596,6 +772,7 @@ function taskHtml(t){
       meta.push(`<span class="${cls}">${deadlineText(t.daysLeft, t.deadline)}</span>`);
     }
     if(t.shown > t.priority) meta.push(`<span>Raised from ${t.priority}</span>`);
+    if(t.repeat_unit) meta.push(`<span>↻ ${repeatText(t)}</span>`);
   }
   const firstNote = (t.notes || '').split('\n')[0];
   return `<div class="task${t.done ? ' is-done' : ''}" data-id="${t.id}">
@@ -692,13 +869,41 @@ async function setDone(id, done){
   item.done = done;
   item.done_at = done ? new Date().toISOString() : null;
   renderCurrentView();
-  if(done) showToast(`Done: ${item.title}`, 'Undo', () => setDone(id, false));
   const { error } = await sb.from('todo_items').update({ done: item.done, done_at: item.done_at }).eq('id', id);
   if(error){
     Object.assign(item, before);
     renderCurrentView();
     showToast(`Couldn't save that: ${error.message}`, null, null, true);
+    return;
   }
+  if(done && item.repeat_unit){
+    // The next one: one repeat after this deadline, moved on past today if
+    // it was ticked off late.
+    const today = todayStr();
+    let next = nextRepeat(item.deadline || today, item.repeat_unit, item.repeat_every);
+    while(next < today) next = nextRepeat(next, item.repeat_unit, item.repeat_every);
+    const { data, error: addError } = await sb.from('todo_items').insert({
+      owner_id: currentUser.id, title: item.title, category_id: item.category_id, priority: item.priority,
+      notes: item.notes, deadline: next, repeat_unit: item.repeat_unit, repeat_every: item.repeat_every
+    }).select().single();
+    if(addError){ showToast(`Done, but the next one couldn't be added: ${addError.message}`, null, null, true); return; }
+    item.nextId = data.id;
+    items.push({ ...data, priority: Number(data.priority) || 0 });
+    renderCurrentView();
+    showToast(`Done: ${item.title}. Next one due ${fmtDate(next)}`, 'Undo', () => undoRepeat(id));
+  } else if(done){
+    showToast(`Done: ${item.title}`, 'Undo', () => setDone(id, false));
+  }
+}
+// Undo on a repeating task also removes the next one it added.
+async function undoRepeat(id){
+  const item = items.find(i => i.id === id);
+  if(item && item.nextId){
+    await sb.from('todo_items').delete().eq('id', item.nextId);
+    items = items.filter(i => i.id !== item.nextId);
+    item.nextId = null;
+  }
+  setDone(id, false);
 }
 async function clearCompleted(){
   const done = items.filter(i => i.done && (!filters.cats.size || filters.cats.has(i.category_id || 'none')));
@@ -762,8 +967,13 @@ function resetItemForm(){
   document.getElementById('item-form-title').textContent = 'New task';
   document.getElementById('i-save-btn').textContent = 'Add task';
   document.getElementById('i-delete-btn').hidden = true;
-  ['i-title', 'i-deadline', 'i-notes'].forEach(id => document.getElementById(id).value = '');
+  ['i-title', 'i-deadline', 'i-notes', 'i-repeat'].forEach(id => document.getElementById(id).value = '');
   setStatus('i-status', '', false);
+}
+function startNewItemOn(date){
+  startNewItem();
+  document.getElementById('i-deadline').value = date;
+  updateDeadlineNote();
 }
 function startNewItem(title){
   resetItemForm();
@@ -786,6 +996,7 @@ function editItem(id){
   document.getElementById('i-title').value = item.title;
   document.getElementById('i-deadline').value = item.deadline || '';
   document.getElementById('i-notes').value = item.notes || '';
+  document.getElementById('i-repeat').value = item.repeat_unit ? `${item.repeat_unit}:${item.repeat_every || 1}` : '';
   populateItemCategories(item.category_id);
   formPriority = item.priority;
   renderPriorityPicker();
@@ -793,7 +1004,7 @@ function editItem(id){
 }
 function cancelItem(){
   resetItemForm();
-  switchView('tasks');
+  switchView(itemReturnView);
 }
 // "+ New category…" goes to the category form and comes back here after.
 function onItemCategoryChange(){
@@ -807,16 +1018,27 @@ function onItemCategoryChange(){
   document.getElementById('c-delete-btn').hidden = true;
   document.getElementById('c-name').focus();
 }
+function onRepeatChange(){
+  if(val('i-repeat') && !val('i-deadline')){
+    document.getElementById('i-deadline').value = todayStr();
+    updateDeadlineNote();
+  }
+}
 async function saveItem(){
   const title = val('i-title').trim();
   if(!title){ setStatus('i-status', 'Give the task a name.', true); document.getElementById('i-title').focus(); return; }
   const cat = val('i-category');
+  const [repeatUnit, repeatEvery] = (val('i-repeat') || ':').split(':');
+  // A repeating task needs a date to repeat from: today if none was given.
+  if(repeatUnit && !val('i-deadline')) document.getElementById('i-deadline').value = todayStr();
   const row = {
     title,
     category_id: cat && cat !== '__new' ? cat : null,
     priority: formPriority,
     deadline: val('i-deadline') || null,
-    notes: val('i-notes').trim() || null
+    notes: val('i-notes').trim() || null,
+    repeat_unit: repeatUnit || null,
+    repeat_every: repeatUnit ? Number(repeatEvery) || 1 : null
   };
   setStatus('i-status', 'Saving…', false);
   const wasEditing = !!editingItemId;
@@ -826,7 +1048,7 @@ async function saveItem(){
   if(error){ setStatus('i-status', error.message, true); return; }
   await loadData();
   resetItemForm();
-  switchView('tasks');
+  switchView(itemReturnView);
   showToast(wasEditing ? 'Task saved.' : `Added: ${title}`);
 }
 async function deleteItem(){
@@ -836,7 +1058,7 @@ async function deleteItem(){
   if(error){ setStatus('i-status', error.message, true); return; }
   await loadData();
   resetItemForm();
-  switchView('tasks');
+  switchView(itemReturnView);
   showToast('Task deleted.');
 }
 
@@ -1081,7 +1303,9 @@ async function onLoggedIn(user){
   loadFilters();
   resetItemForm();
   resetCategoryForm();
-  switchView('tasks');
+  // home.williamsadmin.co.uk links here with #calendar
+  if(location.hash === '#calendar'){ history.replaceState(null, '', location.pathname + location.search); switchView('calendar'); }
+  else switchView('tasks');
 }
 
 async function checkExistingSession(){
