@@ -1,5 +1,5 @@
 // To Do service worker: makes the app installable and lets it open offline.
-const CACHE = 'todo-v6';
+const CACHE = 'todo-v7';
 const SHELL = [
   './',
   './index.html',
