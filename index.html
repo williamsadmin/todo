@@ -66,6 +66,20 @@
   .link-btn{background:none;border:0;color:var(--accent);font-weight:700;font-size:14px;padding:6px 0;cursor:pointer;}
   .status{font-size:13.5px;min-height:18px;margin-top:10px;}
   .note{color:var(--dim);font-size:13px;margin-top:6px;}
+  .dt-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+  .dt-row > div{min-width:0;}
+  .dt-row input{width:100%;}
+  .dt-row small{display:block;color:var(--dim);font-size:12px;margin:0 0 4px 2px;}
+  input[type="time"]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px;}
+  input[type="time"]::-webkit-date-and-time-value{text-align:left;}
+  input:disabled{opacity:.45;}
+  details.more{border:1px solid var(--border);border-radius:12px;padding:0 14px;margin:4px 0 16px;}
+  details.more summary{cursor:pointer;list-style:none;font-weight:700;padding:13px 0;display:flex;align-items:center;justify-content:space-between;}
+  details.more summary::-webkit-details-marker{display:none;}
+  details.more summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .15s;}
+  details.more[open] summary::after{transform:rotate(-135deg);margin-top:4px;}
+  details.more summary small{color:var(--dim);font-weight:500;font-size:13px;margin-left:8px;flex:1;text-align:right;padding-right:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  details.more .field:first-of-type{margin-top:2px;}
 
   /* Priority picker */
   .pri-pick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;}
@@ -300,7 +314,10 @@
         </div>
         <div class="field">
           <label class="lbl" for="i-deadline">Deadline (optional)</label>
-          <input type="date" id="i-deadline" oninput="updateDeadlineNote()">
+          <div class="dt-row">
+            <div><small>Date</small><input type="date" id="i-deadline" oninput="onDeadlineInput()"></div>
+            <div><small>Time (optional)</small><input type="time" id="i-deadline-time" oninput="updateDeadlineNote()" disabled></div>
+          </div>
           <div class="chips" style="margin-top:8px;">
             <button class="chip" onclick="setDeadlineIn(0)">Today</button>
             <button class="chip" onclick="setDeadlineIn(1)">Tomorrow</button>
@@ -324,6 +341,23 @@
           <div class="note" id="i-repeat-note">When you tick it off, the next one is added with the next due date.</div>
         </div>
         <div class="field"><label class="lbl" for="i-notes">Notes (optional)</label><textarea id="i-notes"></textarea></div>
+        <details class="more" id="i-more">
+          <summary>More settings<small id="i-more-summary"></small></summary>
+          <div class="field">
+            <label class="lbl" for="i-calfrom">Show in your calendar from</label>
+            <div class="dt-row">
+              <div><small>Date</small><input type="date" id="i-calfrom" oninput="updateCalFromNote()"></div>
+              <div><small>Time (optional)</small><input type="time" id="i-calfrom-time" oninput="updateCalFromNote()"></div>
+            </div>
+            <div class="chips" style="margin-top:8px;">
+              <button class="chip" onclick="setCalFrom(0)">Same day</button>
+              <button class="chip" onclick="setCalFrom(1)">Day before</button>
+              <button class="chip" onclick="setCalFrom(7)">Week before</button>
+              <button class="chip quiet" onclick="setCalFrom(null)">Just the deadline</button>
+            </div>
+            <div class="note" id="i-calfrom-note"></div>
+          </div>
+        </details>
         <button class="btn" onclick="saveItem()" id="i-save-btn">Add task</button>
         <div class="btn-row">
           <button class="btn ghost" onclick="cancelItem()">Cancel</button>
@@ -529,19 +563,30 @@ function deadlineLevel(daysLeft){
 function decorate(item){
   const daysLeft = item.deadline ? daysUntil(item.deadline) : null;
   const raised = deadlineLevel(daysLeft);
-  return { ...item, daysLeft, shown: Math.max(item.priority, raised) };
+  const late = daysLeft != null && (daysLeft < 0 || (daysLeft === 0 && timePassed(item.deadline_time)));
+  return { ...item, daysLeft, late, shown: Math.max(item.priority, raised) };
 }
 function compareTasks(a, b){
   return (b.shown - a.shown)
     || ((a.daysLeft == null ? Infinity : a.daysLeft) - (b.daysLeft == null ? Infinity : b.daysLeft) || 0)
+    || String(a.deadline_time || '99').localeCompare(String(b.deadline_time || '99'))
     || (b.priority - a.priority)
     || String(a.created_at).localeCompare(String(b.created_at));
 }
-function deadlineText(daysLeft, deadline){
+// "14:00" from the database's "14:00:00" (or nothing).
+function hhmm(t){ return t ? String(t).slice(0, 5) : ''; }
+// Today's deadline time has passed.
+function timePassed(time){
+  if(!time) return false;
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` >= hhmm(time);
+}
+function deadlineText(daysLeft, deadline, time){
+  const at = time ? ` at ${hhmm(time)}` : '';
   if(daysLeft < 0) return `Overdue by ${plural(-daysLeft, 'day')}`;
-  if(daysLeft === 0) return 'Due today';
-  if(daysLeft === 1) return 'Due tomorrow';
-  return `Due in ${daysLeft} days · ${fmtDate(deadline)}`;
+  if(daysLeft === 0) return timePassed(time) ? `Overdue · was due at ${hhmm(time)}` : `Due today${at}`;
+  if(daysLeft === 1) return `Due tomorrow${at}`;
+  return `Due in ${daysLeft} days · ${fmtDate(deadline)}${time ? ', ' + hhmm(time) : ''}`;
 }
 function priColour(p){ return `var(--p${p})`; }
 
@@ -686,7 +731,7 @@ function renderCurrentView(){
 }
 function renderHeader(){
   const open = items.filter(i => !i.done).map(decorate);
-  const late = open.filter(i => i.daysLeft != null && i.daysLeft < 0).length;
+  const late = open.filter(i => i.late).length;
   document.getElementById('head-count').innerHTML = open.length
     ? `${open.length} to do${late ? ` · <span class="late">${late} overdue</span>` : ''}`
     : 'All done';
@@ -769,8 +814,8 @@ function taskHtml(t){
     if(t.done_at) meta.push(`<span>Done ${fmtDate(t.done_at.slice(0, 10))}</span>`);
   } else {
     if(t.deadline){
-      const cls = t.daysLeft < 0 ? 'late' : (t.shown === 5 && t.priority < 5 ? 'soon' : '');
-      meta.push(`<span class="${cls}">${deadlineText(t.daysLeft, t.deadline)}</span>`);
+      const cls = t.late ? 'late' : (t.shown === 5 && t.priority < 5 ? 'soon' : '');
+      meta.push(`<span class="${cls}">${deadlineText(t.daysLeft, t.deadline, t.deadline_time)}</span>`);
     }
     if(t.shown > t.priority) meta.push(`<span>Raised from ${t.priority}</span>`);
     if(t.repeat_unit) meta.push(`<span>↻ ${repeatText(t)}</span>`);
@@ -883,10 +928,17 @@ async function setDone(id, done){
     const today = todayStr();
     let next = nextRepeat(item.deadline || today, item.repeat_unit, item.repeat_every);
     while(next < today) next = nextRepeat(next, item.repeat_unit, item.repeat_every);
-    const { data, error: addError } = await sb.from('todo_items').insert({
+    const nextRow = {
       owner_id: currentUser.id, title: item.title, category_id: item.category_id, priority: item.priority,
       notes: item.notes, deadline: next, repeat_unit: item.repeat_unit, repeat_every: item.repeat_every
-    }).select().single();
+    };
+    // The same time, and shown in the calendar the same days before.
+    if(item.deadline_time) nextRow.deadline_time = item.deadline_time;
+    if(item.cal_from && item.deadline){
+      nextRow.cal_from = addDays(next, dayNum(item.cal_from) - dayNum(item.deadline));
+      nextRow.cal_from_time = item.cal_from_time || null;
+    }
+    const { data, error: addError } = await sb.from('todo_items').insert(nextRow).select().single();
     if(addError){ showToast(`Done, but the next one couldn't be added: ${addError.message}`, null, null, true); return; }
     item.nextId = data.id;
     items.push({ ...data, priority: Number(data.priority) || 0 });
@@ -942,16 +994,52 @@ function setFormPriority(p){
 }
 function setDeadlineIn(n){
   document.getElementById('i-deadline').value = n == null ? '' : addDays(todayStr(), n);
+  onDeadlineInput();
+}
+// The time goes with a date: no date, no time.
+function onDeadlineInput(){
+  const time = document.getElementById('i-deadline-time');
+  time.disabled = !val('i-deadline');
+  if(time.disabled) time.value = '';
   updateDeadlineNote();
+}
+// "Show in your calendar from": a number of days before the deadline.
+function setCalFrom(n){
+  if(n != null && !val('i-deadline')){ setStatus('i-status', 'Give it a deadline first: the calendar shows it from then until the deadline.', true); return; }
+  document.getElementById('i-calfrom').value = n == null ? '' : addDays(val('i-deadline'), -n);
+  if(n == null) document.getElementById('i-calfrom-time').value = '';
+  updateCalFromNote();
+}
+function fmtWhen(date, time){ return fmtDate(date) + (time ? ', ' + hhmm(time) : ''); }
+function updateCalFromNote(){
+  const from = val('i-calfrom'), fromTime = val('i-calfrom-time');
+  const deadline = val('i-deadline'), dTime = val('i-deadline-time');
+  const el = document.getElementById('i-calfrom-note');
+  const sum = document.getElementById('i-more-summary');
+  let text, short = '';
+  if(!deadline){
+    text = from ? 'Give it a deadline too: your calendar shows it from this until the deadline.' : 'Once it has a deadline, choose when your calendar starts showing it. It shows until the deadline.';
+  } else if(!from){
+    text = `Your calendar shows it on the deadline only: ${fmtWhen(deadline, dTime)}.`;
+  } else if(from + (fromTime || '00:00') > deadline + (dTime || '24:00')){
+    text = 'That\'s after the deadline. Pick a time before it.';
+    short = 'after the deadline';
+  } else {
+    text = `Your calendar shows it from ${fmtWhen(from, fromTime)} until ${fmtWhen(deadline, dTime)}.`;
+    short = 'In calendar from ' + fmtWhen(from, fromTime);
+  }
+  el.textContent = text + ' (Calendar: Home → Account.)';
+  sum.textContent = short;
 }
 // Explains what the deadline does to the priority, and when it moves up next.
 function updateDeadlineNote(){
+  updateCalFromNote();
   const deadline = val('i-deadline');
   const el = document.getElementById('i-deadline-note');
   if(!deadline){ el.textContent = 'No deadline, so it stays at the priority you set.'; return; }
   const daysLeft = daysUntil(deadline);
   const shown = Math.max(formPriority, deadlineLevel(daysLeft));
-  let text = deadlineText(daysLeft, deadline) + '.';
+  let text = deadlineText(daysLeft, deadline, val('i-deadline-time')) + '.';
   if(shown > formPriority) text += ` Shows as priority ${shown} now.`;
   const steps = [];
   for(let lvl = shown + 1; lvl <= 5; lvl++){
@@ -968,13 +1056,16 @@ function resetItemForm(){
   document.getElementById('item-form-title').textContent = 'New task';
   document.getElementById('i-save-btn').textContent = 'Add task';
   document.getElementById('i-delete-btn').hidden = true;
-  ['i-title', 'i-deadline', 'i-notes', 'i-repeat'].forEach(id => document.getElementById(id).value = '');
+  ['i-title', 'i-deadline', 'i-deadline-time', 'i-calfrom', 'i-calfrom-time', 'i-notes', 'i-repeat'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('i-deadline-time').disabled = true;
+  document.getElementById('i-more').open = false;
+  updateCalFromNote();
   setStatus('i-status', '', false);
 }
 function startNewItemOn(date){
   startNewItem();
   document.getElementById('i-deadline').value = date;
-  updateDeadlineNote();
+  onDeadlineInput();
 }
 function startNewItem(title){
   resetItemForm();
@@ -996,6 +1087,12 @@ function editItem(id){
   document.getElementById('i-delete-btn').hidden = false;
   document.getElementById('i-title').value = item.title;
   document.getElementById('i-deadline').value = item.deadline || '';
+  document.getElementById('i-deadline-time').value = hhmm(item.deadline_time);
+  document.getElementById('i-deadline-time').disabled = !item.deadline;
+  document.getElementById('i-calfrom').value = item.cal_from || '';
+  document.getElementById('i-calfrom-time').value = hhmm(item.cal_from_time);
+  document.getElementById('i-more').open = !!item.cal_from;
+  updateCalFromNote();
   document.getElementById('i-notes').value = item.notes || '';
   document.getElementById('i-repeat').value = item.repeat_unit ? `${item.repeat_unit}:${item.repeat_every || 1}` : '';
   populateItemCategories(item.category_id);
@@ -1022,7 +1119,7 @@ function onItemCategoryChange(){
 function onRepeatChange(){
   if(val('i-repeat') && !val('i-deadline')){
     document.getElementById('i-deadline').value = todayStr();
-    updateDeadlineNote();
+    onDeadlineInput();
   }
 }
 async function saveItem(){
@@ -1032,16 +1129,26 @@ async function saveItem(){
   const [repeatUnit, repeatEvery] = (val('i-repeat') || ':').split(':');
   // A repeating task needs a date to repeat from: today if none was given.
   if(repeatUnit && !val('i-deadline')) document.getElementById('i-deadline').value = todayStr();
+  const deadline = val('i-deadline') || null;
+  const deadlineTime = deadline ? val('i-deadline-time') || null : null;
+  const calFrom = val('i-calfrom') || null, calFromTime = calFrom ? val('i-calfrom-time') || null : null;
+  if(calFrom && !deadline){ setStatus('i-status', 'Give it a deadline, or clear "Show in your calendar from" in More settings.', true); document.getElementById('i-more').open = true; return; }
+  if(calFrom && calFrom + (calFromTime || '00:00') > deadline + (deadlineTime || '24:00')){
+    setStatus('i-status', '"Show in your calendar from" is after the deadline. Pick a time before it.', true); document.getElementById('i-more').open = true; return;
+  }
   const row = {
     title,
     category_id: cat && cat !== '__new' ? cat : null,
     priority: formPriority,
-    deadline: val('i-deadline') || null,
+    deadline,
     notes: val('i-notes').trim() || null
   };
   // Only send the repeat columns when they're in use, so saving still works
   // before the repeat SQL has been run.
   const editing = editingItemId && items.find(i => i.id === editingItemId);
+  // Likewise the times and calendar setting (homestead-todo-times.sql).
+  if(deadlineTime || (editing && editing.deadline_time)) row.deadline_time = deadlineTime;
+  if(calFrom || (editing && editing.cal_from)){ row.cal_from = calFrom; row.cal_from_time = calFromTime; }
   if(repeatUnit || (editing && editing.repeat_unit)){
     row.repeat_unit = repeatUnit || null;
     row.repeat_every = repeatUnit ? Number(repeatEvery) || 1 : null;
@@ -1051,7 +1158,12 @@ async function saveItem(){
   const { error } = wasEditing
     ? await sb.from('todo_items').update(row).eq('id', editingItemId)
     : await sb.from('todo_items').insert({ ...row, owner_id: currentUser.id });
-  if(error){ setStatus('i-status', error.message, true); return; }
+  if(error){
+    setStatus('i-status', /deadline_time|cal_from/.test(error.message)
+      ? 'Times and calendar settings need a database update first: run homestead-todo-times.sql in Supabase\'s SQL editor.'
+      : error.message, true);
+    return;
+  }
   await loadData();
   resetItemForm();
   switchView(itemReturnView);

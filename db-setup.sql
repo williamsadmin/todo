@@ -66,11 +66,23 @@ create policy "todo_settings own rows" on todo_settings for all
   using (owner_id = auth.uid())
   with check (owner_id = auth.uid());
 
+-- An optional time on the deadline, and when the calendar feed starts
+-- showing a task (from then until the deadline).
+alter table todo_items add column if not exists deadline_time time;
+alter table todo_items add column if not exists cal_from date;
+alter table todo_items add column if not exists cal_from_time time;
+
 notify pgrst, 'reload schema';
 
 -- Repeating tasks: every repeat_every days/weeks/months/years from the
 -- deadline. Ticking one off creates the next with the next deadline.
 alter table todo_items add column if not exists repeat_unit text check (repeat_unit in ('day', 'week', 'month', 'year'));
 alter table todo_items add column if not exists repeat_every smallint check (repeat_every between 1 and 365);
+
+-- An optional time on the deadline, and when the calendar feed starts
+-- showing a task (from then until the deadline).
+alter table todo_items add column if not exists deadline_time time;
+alter table todo_items add column if not exists cal_from date;
+alter table todo_items add column if not exists cal_from_time time;
 
 notify pgrst, 'reload schema';
