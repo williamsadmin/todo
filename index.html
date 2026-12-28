@@ -66,6 +66,11 @@
   .link-btn{background:none;border:0;color:var(--accent);font-weight:700;font-size:14px;padding:6px 0;cursor:pointer;}
   .status{font-size:13.5px;min-height:18px;margin-top:10px;}
   .note{color:var(--dim);font-size:13px;margin-top:6px;}
+  .repeat-custom{display:flex;align-items:center;gap:8px;margin-top:8px;}
+  .repeat-custom[hidden]{display:none;}
+  .repeat-custom span{color:var(--dim);font-weight:600;}
+  .repeat-custom input{width:84px;flex:0 0 84px;text-align:center;}
+  .repeat-custom select{flex:1;min-width:0;}
   .dt-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
   .dt-row > div{min-width:0;}
   .dt-row input{width:100%;}
@@ -337,7 +342,18 @@
             <option value="month:3">Every 3 months</option>
             <option value="month:6">Every 6 months</option>
             <option value="year:1">Every year</option>
+            <option value="custom">Custom…</option>
           </select>
+          <div class="repeat-custom" id="i-repeat-custom" hidden>
+            <span>Every</span>
+            <input type="number" id="i-repeat-n" min="1" max="365" step="1" inputmode="numeric" value="2" oninput="updateRepeatNote()">
+            <select id="i-repeat-unit" onchange="updateRepeatNote()">
+              <option value="day">days</option>
+              <option value="week" selected>weeks</option>
+              <option value="month">months</option>
+              <option value="year">years</option>
+            </select>
+          </div>
           <div class="note" id="i-repeat-note">When you tick it off, the next one is added with the next due date.</div>
         </div>
         <div class="field"><label class="lbl" for="i-notes">Notes (optional)</label><textarea id="i-notes"></textarea></div>
@@ -596,7 +612,8 @@ const REPEAT_TEXT = { 'day:1': 'Every day', 'week:1': 'Every week', 'week:2': 'E
 function repeatText(t){
   if(!t.repeat_unit) return '';
   const key = `${t.repeat_unit}:${t.repeat_every || 1}`;
-  return REPEAT_TEXT[key] || `Every ${t.repeat_every} ${t.repeat_unit}s`;
+  const n = Number(t.repeat_every) || 1;
+  return REPEAT_TEXT[key] || (n === 1 ? `Every ${t.repeat_unit}` : `Every ${n} ${t.repeat_unit}s`);
 }
 // The date one repeat after s. Months keep the same day, or the month's last
 // day if it's shorter (31 Jan, then 28 Feb, then 31 Mar).
@@ -1057,6 +1074,7 @@ function resetItemForm(){
   document.getElementById('i-save-btn').textContent = 'Add task';
   document.getElementById('i-delete-btn').hidden = true;
   ['i-title', 'i-deadline', 'i-deadline-time', 'i-calfrom', 'i-calfrom-time', 'i-notes', 'i-repeat'].forEach(id => document.getElementById(id).value = '');
+  setRepeatForm(null);
   document.getElementById('i-deadline-time').disabled = true;
   document.getElementById('i-more').open = false;
   updateCalFromNote();
@@ -1094,7 +1112,7 @@ function editItem(id){
   document.getElementById('i-more').open = !!item.cal_from;
   updateCalFromNote();
   document.getElementById('i-notes').value = item.notes || '';
-  document.getElementById('i-repeat').value = item.repeat_unit ? `${item.repeat_unit}:${item.repeat_every || 1}` : '';
+  setRepeatForm(item.repeat_unit, item.repeat_every);
   populateItemCategories(item.category_id);
   formPriority = item.priority;
   renderPriorityPicker();
@@ -1116,7 +1134,37 @@ function onItemCategoryChange(){
   document.getElementById('c-delete-btn').hidden = true;
   document.getElementById('c-name').focus();
 }
+// What's chosen: ['week', 2], or [] for no repeat.
+function chosenRepeat(){
+  const v = val('i-repeat');
+  if(!v) return [];
+  if(v === 'custom'){
+    const n = Math.round(Number(val('i-repeat-n')));
+    return [val('i-repeat-unit'), n >= 1 && n <= 365 ? n : NaN];
+  }
+  const [unit, every] = v.split(':');
+  return [unit, Number(every) || 1];
+}
+// Shows a saved repeat: in the menu if it's there, otherwise as custom.
+function setRepeatForm(unit, every){
+  const key = unit ? `${unit}:${every || 1}` : '';
+  const menu = document.getElementById('i-repeat');
+  const inMenu = [...menu.options].some(o => o.value === key);
+  menu.value = inMenu ? key : 'custom';
+  if(!inMenu){ document.getElementById('i-repeat-n').value = every || 1; document.getElementById('i-repeat-unit').value = unit; }
+  document.getElementById('i-repeat-custom').hidden = menu.value !== 'custom';
+  updateRepeatNote();
+}
+function updateRepeatNote(){
+  const [unit, n] = chosenRepeat();
+  const el = document.getElementById('i-repeat-note');
+  if(!unit){ el.textContent = 'When you tick it off, the next one is added with the next due date.'; return; }
+  if(!n){ el.textContent = 'Choose a number from 1 to 365.'; return; }
+  el.textContent = `${repeatText({ repeat_unit: unit, repeat_every: n })}. When you tick it off, the next one is added with the next due date.`;
+}
 function onRepeatChange(){
+  document.getElementById('i-repeat-custom').hidden = val('i-repeat') !== 'custom';
+  updateRepeatNote();
   if(val('i-repeat') && !val('i-deadline')){
     document.getElementById('i-deadline').value = todayStr();
     onDeadlineInput();
@@ -1126,7 +1174,8 @@ async function saveItem(){
   const title = val('i-title').trim();
   if(!title){ setStatus('i-status', 'Give the task a name.', true); document.getElementById('i-title').focus(); return; }
   const cat = val('i-category');
-  const [repeatUnit, repeatEvery] = (val('i-repeat') || ':').split(':');
+  const [repeatUnit, repeatEvery] = chosenRepeat();
+  if(repeatUnit && !repeatEvery){ setStatus('i-status', 'For a custom repeat, choose a number from 1 to 365.', true); document.getElementById('i-repeat-n').focus(); return; }
   // A repeating task needs a date to repeat from: today if none was given.
   if(repeatUnit && !val('i-deadline')) document.getElementById('i-deadline').value = todayStr();
   const deadline = val('i-deadline') || null;
@@ -1151,7 +1200,7 @@ async function saveItem(){
   if(calFrom || (editing && editing.cal_from)){ row.cal_from = calFrom; row.cal_from_time = calFromTime; }
   if(repeatUnit || (editing && editing.repeat_unit)){
     row.repeat_unit = repeatUnit || null;
-    row.repeat_every = repeatUnit ? Number(repeatEvery) || 1 : null;
+    row.repeat_every = repeatUnit ? repeatEvery : null;
   }
   setStatus('i-status', 'Saving…', false);
   const wasEditing = !!editingItemId;
@@ -1160,7 +1209,7 @@ async function saveItem(){
     : await sb.from('todo_items').insert({ ...row, owner_id: currentUser.id });
   if(error){
     setStatus('i-status', /deadline_time|cal_from/.test(error.message)
-      ? 'Times and calendar settings need a database update first: run homestead-todo-times.sql in Supabase\'s SQL editor.'
+      ? `Times and calendar settings need a database update first: run homestead-todo-times.sql in Supabase's SQL editor. (Supabase said: ${error.message})`
       : error.message, true);
     return;
   }
