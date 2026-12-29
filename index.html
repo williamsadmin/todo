@@ -387,7 +387,7 @@
     <section class="view" id="view-categories">
       <div class="card" id="cat-form-card">
         <h2 id="cat-form-title">Add a category</h2>
-        <div class="field"><label class="lbl" for="c-name">Name</label><input type="text" id="c-name" placeholder="e.g. Truck, Farm, House, Shopping" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="c-name">Name</label><input type="text" id="c-name" placeholder="e.g. Truck, Smallholding, House, Shopping" autocomplete="off"></div>
         <div class="field"><label class="lbl">Colour</label><div class="swatches" id="c-colours"></div></div>
         <button class="btn" onclick="saveCategory()" id="c-save-btn">Add category</button>
         <div class="btn-row" id="c-edit-actions" hidden>
@@ -1239,7 +1239,7 @@ function renderCategories(){
   renderColourSwatches();
   const list = document.getElementById('cat-list');
   if(!categories.length){
-    list.innerHTML = '<div class="empty">No categories yet. Add one above, e.g. Truck, Farm, House or Shopping.</div>';
+    list.innerHTML = '<div class="empty">No categories yet. Add one above, e.g. Truck, Smallholding, House or Shopping.</div>';
     return;
   }
   list.innerHTML = [...categories].sort((a, b) => a.name.localeCompare(b.name)).map(c => {
