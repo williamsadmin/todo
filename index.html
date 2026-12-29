@@ -980,7 +980,7 @@ async function undoRepeat(id){
 async function clearCompleted(){
   const done = items.filter(i => i.done && (!filters.cats.size || filters.cats.has(i.category_id || 'none')));
   if(!done.length) return;
-  if(!confirm(`Delete ${plural(done.length, 'completed task')}${filters.cats.size ? ' in the categories you have filtered' : ''}? This cannot be undone.`)) return;
+  if(!await hsConfirm(`Delete ${plural(done.length, 'completed task')}${filters.cats.size ? ' in the categories you have filtered' : ''}? This cannot be undone.`)) return;
   const { error } = await sb.from('todo_items').delete().in('id', done.map(i => i.id));
   if(error){ showToast(error.message, null, null, true); return; }
   await loadData();
@@ -1222,7 +1222,7 @@ async function saveItem(){
 }
 async function deleteItem(){
   if(!editingItemId) return;
-  if(!confirm('Delete this task?')) return;
+  if(!await hsConfirm('Delete this task?')) return;
   const { error } = await sb.from('todo_items').delete().eq('id', editingItemId);
   if(error){ setStatus('i-status', error.message, true); return; }
   await loadData();
@@ -1315,7 +1315,7 @@ async function deleteCategory(){
   const c = categoryById(editingCategoryId);
   if(!c) return;
   const n = items.filter(i => i.category_id === c.id).length;
-  if(!confirm(n
+  if(!await hsConfirm(n
     ? `Delete the ${c.name} category? Its ${plural(n, 'task')} will stay, with no category.`
     : `Delete the ${c.name} category?`)) return;
   const { error } = await sb.from('todo_categories').delete().eq('id', c.id);
@@ -1407,8 +1407,8 @@ async function loadData(){
 }
 
 async function deleteAllData(){
-  if(!confirm('Delete every task, category and setting you have here? This cannot be undone.')) return;
-  if(!confirm('Really sure? There is no way to get them back.')) return;
+  if(!await hsConfirm('Delete every task, category and setting you have here? This cannot be undone.')) return;
+  if(!await hsConfirm('Really sure? There is no way to get them back.')) return;
   const results = [
     await sb.from('todo_items').delete().eq('owner_id', currentUser.id),
     await sb.from('todo_categories').delete().eq('owner_id', currentUser.id),
