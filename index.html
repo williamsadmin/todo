@@ -837,7 +837,7 @@ function taskHtml(t){
       meta.push(`<span class="${cls}">${deadlineText(t.daysLeft, t.deadline, t.deadline_time)}</span>`);
     }
     if(t.shown > t.priority) meta.push(`<span>Raised from ${t.priority}</span>`);
-    if(t.repeat_unit) meta.push(`<span>↻ ${repeatText(t)}</span>`);
+    if(t.repeat_unit) meta.push(`<span>↻ ${escapeHtml(repeatText(t))}</span>`);
   }
   const firstNote = (t.notes || '').split('\n')[0];
   return `<div class="task${t.done ? ' is-done' : ''}" data-id="${t.id}">
