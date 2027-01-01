@@ -204,6 +204,9 @@
   #reset-screen{display:none;}
 
   .banner{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.4);color:#FFC2C2;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;}
+  #cal-repeats .day-head{font-size:13px;font-weight:700;color:var(--dim);margin:14px 4px 6px;}
+  #cal-repeats .day-head:first-child{margin-top:4px;}
+  #cal-repeats .day-head.late{color:var(--p5);}
 </style>
 </head>
 <body>
@@ -304,7 +307,7 @@
         <div class="cal-key"><span><b style="background:var(--p3)"></b>Due (colour = priority)</span><span><b style="box-shadow:inset 0 0 0 1.5px var(--dim)"></b>Repeat coming up</span></div>
       </div>
       <div id="cal-day"></div>
-      <div class="section-title">Repeating tasks</div>
+      <div class="section-title">Next 14 days</div>
       <div id="cal-repeats"></div>
     </section>
 
@@ -715,12 +718,19 @@ function renderCalendar(){
     dayEl.innerHTML = '';
   }
 
-  // All the repeating tasks
-  const reps = items.filter(i => !i.done && i.repeat_unit).map(decorate)
-    .sort((a, b) => String(a.deadline || '').localeCompare(String(b.deadline || '')));
-  document.getElementById('cal-repeats').innerHTML = reps.length
-    ? reps.map(taskHtml).join('')
-    : '<div class="empty">No repeating tasks yet. When adding or editing a task, pick how often it repeats.</div>';
+  // The next 14 days, day by day (only days with something on)
+  const end = addDays(today, 13);
+  const ahead = calendarEntries(today, end);
+  const overdue = items.filter(i => !i.done && i.deadline && i.deadline < today).map(decorate)
+    .sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const dayLabel = d => d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : fmtDate(d);
+  const rowsFor = list => list.filter(e => !e.rep).map(e => taskHtml(e.t)).join('')
+    + list.filter(e => e.rep).map(e => `<div class="rep-row" style="color:${priColour(e.t.priority)}" onclick="editItem('${e.t.id}')"><span class="dot"></span><span style="color:var(--text)">${escapeHtml(e.t.title)}</span><span style="margin-left:auto;white-space:nowrap">↻ ${escapeHtml(repeatText(e.t))}</span></div>`).join('');
+  const days = Object.keys(ahead).sort();
+  document.getElementById('cal-repeats').innerHTML =
+    (overdue.length ? `<div class="day-head late">Overdue</div>${overdue.map(taskHtml).join('')}` : '')
+    + days.map(d => `<div class="day-head">${escapeHtml(dayLabel(d))}</div>${rowsFor(ahead[d])}`).join('')
+    + (days.length || overdue.length ? '' : '<div class="empty">Nothing due in the next 14 days. Tasks with a due date, and repeats, show here.</div>');
 }
 
 // ---------- NAVIGATION ----------
